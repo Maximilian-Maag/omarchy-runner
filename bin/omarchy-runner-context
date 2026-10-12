@@ -123,11 +123,26 @@ function searchengines() {
   };
 }
 
+function stateDir() {
+  return process.env.OMARCHY_RUNNER_STATE_DIR ||
+    path.join(process.env.XDG_STATE_HOME || path.join(home(), '.local', 'state'), 'omarchy-runner');
+}
+
+// The frecency store written by bin/omarchy-runner-record: { id: { count } }.
+function usage() {
+  const p = process.env.OMARCHY_RUNNER_USAGE_FILE || path.join(stateDir(), 'usage.json');
+  let o;
+  try { o = JSON.parse(readText(p)); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+  return o;
+}
+
 process.stdout.write(JSON.stringify({
   desktopEntries: desktopEntries(),
   windows: windows(),
   places: places(),
   bookmarks: bookmarks(),
   searchengines: searchengines(),
+  usage: usage(),
   home: home()
 }));

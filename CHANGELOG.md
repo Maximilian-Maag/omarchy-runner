@@ -3,6 +3,35 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.3.0]
+
+### Added
+- **Frecency.** The launcher records what you activate (`bin/omarchy-runner-record`) and lifts
+  frequently-used rows (`lib/frecency.js`); the empty-query screen now shows your most-used
+  applications (`Applications.defaults`) instead of almost nothing, and the context CLI carries the
+  store.
+- **Ranking.** The engine gained a per-runner weight map, an exact-title bonus, and a per-runner cap
+  (so one source cannot flood the list); `perRunnerCap`/`weights`/`frecency` are all opt-in, so the
+  existing contract is unchanged.
+- **A tips row** (`lib/runners/help.js`): the `>` command affordance and the live web-search
+  keywords, on an empty query or after a leading `?`.
+- **Tab cycles a row's actions** (the active one is shown in the row), and the first-party
+  `omarchy.clipboard` / `omarchy.emojis` overlays are launcher rows.
+- A bounded query->hits cache, and the view's own decisions are now tested (`lib/view.js`:
+  `cycleIndex`, `iconKind`, `remember`).
+
+### Fixed
+- **Stale async file results** no longer overwrite a newer query's list — each run is tagged and
+  only the current tag is accepted.
+- **`fd` is skipped** in command mode and for a web-search-keyword query, instead of searching the
+  disk for `>cmd` / `g text`.
+- `rebuild()` no longer mutates the bound `context` property in place.
+- **Launching an application** execs the desktop `Exec` directly (`Desktop.execArgv`) rather than
+  handing the whole line to a shell.
+- **Icons are rendered** (a path becomes an image, an icon name a glyph) instead of being collected
+  and dropped.
+- A runner that throws can be reported through the engine's `onError` instead of failing silently.
+
 ## [0.2.0]
 
 ### Added

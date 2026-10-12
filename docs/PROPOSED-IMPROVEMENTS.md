@@ -1,7 +1,14 @@
 # omarchy-runner — proposed improvements
 
-Prioritised, evidence-based (file:line), so each item can be judged on its own. Nothing here is
-implemented; this is the proposal. Ordering is by value/effort, not by section.
+**Status (0.3.0): implemented 1–13 and 14 for the items below; 15–16 remain (they are cross-repo).**
+Per item: 1 ✅ token guard · 2 ✅ `fd.shouldSearch` · 3 ✅ shallow-copy context · 4 ✅
+`Desktop.execArgv` · 5 ✅ `Applications.defaults` · 6 ✅ frecency · 7 ✅ weights + exact bonus · 8 ✅
+per-runner cap · 9 ✅ icons rendered · 10 ✅ Tab actions · 11 ✅ tips row · 12 ✅ clipboard/emoji rows
+· 13 ✅ query→hits cache · 14 ✅ logic moved into tested `lib/*.js` (`lib/view.js`) · 15 ⏳ shared
+harness repo · 16 ⏳ shared theme module.
+
+Prioritised, evidence-based (file:line), so each item can be judged on its own. Ordering is by
+value/effort, not by section.
 
 Legend: **P0** bug / wrong output · **P1** feel & ranking (the thing that makes it KRunner) ·
 **P2** feature · **P3** process / cross-repo.

@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const Engine = require('../../lib/engine.js');
 const Query = require('../../lib/query.js');
 const Fuzzy = require('../../lib/fuzzy.js');
+const Frecency = require('../../lib/frecency.js');
 
 function runner(id, cands) {
   return { id: id, title: id, query: () => cands };
@@ -142,4 +143,88 @@ test('score outranks the title tie-break', () => {
     ])], ctx: {}
   });
   assert.deepEqual(rows.map(r => r.id), ['hi', 'lo']);
+});
+
+test('an exact-title candidate gets the exact bonus', () => {
+  const rows = Engine.run({
+    query: Query.parse('wezterm'), fuzzy: Fuzzy,
+    runners: [runner('r', [{ id: 'x', title: 'wezterm' }])], ctx: {}
+  });
+  assert.equal(rows[0].score, Fuzzy.score('wezterm', 'wezterm') + Engine.EXACT_BONUS);
+});
+
+test('a non-exact candidate does NOT get the exact bonus', () => {
+  const rows = Engine.run({
+    query: Query.parse('wezterm'), fuzzy: Fuzzy,
+    runners: [runner('r', [{ id: 'x', title: 'wezterm-extra' }])], ctx: {}
+  });
+  assert.equal(rows[0].score, Fuzzy.score('wezterm', 'wezterm-extra'));
+});
+
+test('a runner weight multiplies its scores', () => {
+  const rows = Engine.run({
+    query: Query.parse('ab'), fuzzy: Fuzzy,
+    weights: { heavy: 2 },
+    runners: [runner('light', [{ id: 'l', title: 'abc', score: 100 }]),
+              runner('heavy', [{ id: 'h', title: 'abc', score: 100 }])], ctx: {}
+  });
+  assert.deepEqual(rows.map(r => r.id), ['h', 'l']);
+});
+
+test('per-runner cap limits how many rows one runner contributes', () => {
+  const many = [];
+  for (let i = 0; i < 6; i++) many.push({ id: 'm' + i, title: 'ab' + i, score: 100 - i });
+  const rows = Engine.run({
+    query: Query.parse('ab'), fuzzy: Fuzzy, perRunnerCap: 2,
+    runners: [runner('r', many)], ctx: {}
+  });
+  assert.deepEqual(rows.map(r => r.id), ['m0', 'm1']);
+});
+
+test('frecency lifts a used entry above an unused one', () => {
+  const rows = Engine.run({
+    query: Query.parse('ab'), fuzzy: Fuzzy, frecency: Frecency.bonus,
+    ctx: { usage: { b: { count: 5 } } },
+    runners: [runner('r', [
+      { id: 'a', title: 'abc', score: 100 },
+      { id: 'b', title: 'abc', score: 100 }
+    ])]
+  });
+  assert.deepEqual(rows.map(r => r.id), ['b', 'a']);
+});
+
+test('usage without a frecency kernel changes nothing (and cannot throw)', () => {
+  const rows = Engine.run({
+    query: Query.parse('ab'), fuzzy: Fuzzy,
+    ctx: { usage: { b: { count: 5 } } },
+    runners: [runner('r', [
+      { id: 'a', title: 'abc', score: 100 },
+      { id: 'b', title: 'abc', score: 100 }
+    ])]
+  });
+  assert.deepEqual(rows.map(r => r.id), ['a', 'b']);
+});
+
+test('a throwing runner is reported through onError', () => {
+  const seen = [];
+  const bad = { id: 'bad', title: 'bad', query: () => { throw new Error('boom'); } };
+  const rows = Engine.run({
+    query: Query.parse('ab'), fuzzy: Fuzzy, runners: [bad], ctx: {},
+    onError: (r, e) => seen.push([r.id, String(e)])
+  });
+  assert.deepEqual(rows, []);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0][0], 'bad');
+});
+
+test('the exact bonus constant is pinned', () => {
+  assert.equal(Engine.EXACT_BONUS, 300);
+});
+
+test('a zero-score candidate is dropped even when it exactly matches the query', () => {
+  const rows = Engine.run({
+    query: Query.parse('x'), fuzzy: Fuzzy,
+    runners: [runner('r', [{ id: 'z', title: 'x', score: 0 }])], ctx: {}
+  });
+  assert.deepEqual(rows, []);
 });

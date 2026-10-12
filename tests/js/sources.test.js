@@ -88,3 +88,18 @@ test('a value may itself contain "="', () => {
   const txt = '[Desktop Entry]\nType=Application\nName=X\nExec=foo --opt=a=b\n';
   assert.equal(Desktop.parseDesktopEntry(txt).exec, 'foo --opt=a=b');
 });
+
+test('execArgv splits the Exec and honours quotes', () => {
+  assert.deepEqual(Desktop.execArgv('firefox %U'), ['firefox']);
+  assert.deepEqual(Desktop.execArgv('/usr/bin/x --flag "a b"'), ['/usr/bin/x', '--flag', 'a b']);
+  assert.deepEqual(Desktop.execArgv("term -e 'vim /etc/x'"), ['term', '-e', 'vim /etc/x']);
+  assert.deepEqual(Desktop.execArgv('  spaced   out  '), ['spaced', 'out']);
+  assert.deepEqual(Desktop.execArgv(''), []);
+});
+
+test('parseContext carries the usage store, defaulting to empty', () => {
+  const ctx = Context.parseContext(JSON.stringify({ usage: { 'app:x': { count: 3 } } }));
+  assert.equal(ctx.usage['app:x'].count, 3);
+  assert.deepEqual(Context.parseContext(JSON.stringify({ usage: [1, 2] })).usage, {});
+  assert.deepEqual(Context.parseContext('nope').usage, {});
+});

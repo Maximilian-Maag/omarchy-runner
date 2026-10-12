@@ -153,10 +153,14 @@ omarchy-runner/
 
 ## 7. Open / risks
 
-- Ranking quality is what makes it *feel* like KRunner — needs a real scoring
-  model and tuning, not substring match.
-- The per-result actions layer (Tab) is genuine extra UI work.
-- Async runners must never block input; files/web are settled out-of-band.
-- `qalc` missing at runtime → calculator must fall back, not error.
-- No `cliphist`: Tier-3 clipboard history needs a store, or reuse the
-  first-party `omarchy.clipboard` overlay instead of duplicating it.
+- ~~Ranking quality~~ **addressed in 0.3.0**: per-runner weights, an exact-title bonus and a
+  per-runner cap in `lib/engine.js`, plus frecency from what you activate. Still worth tuning by feel.
+- ~~The per-result actions layer (Tab)~~ **shipped in 0.3.0** (`View.cycleIndex`, rows show the
+  active action).
+- Async runners must never block input; files/web are settled out-of-band. **0.3.0 adds a token
+  guard** so a stale result cannot overwrite a newer query.
+- `qalc` missing at runtime → calculator must fall back, not error. (Unchanged.)
+- No `cliphist`: **0.3.0 routes Clipboard/Emoji to the first-party overlays**
+  (`omarchy.clipboard`, `omarchy.emojis`) instead of duplicating them.
+- Remaining: a shared harness repo (stop re-vendoring `tools/`) and a shared theme module across
+  plugins — both cross-repo (see `PROPOSED-IMPROVEMENTS.md` items 15–16).

@@ -25,12 +25,20 @@
     { "path": "lib/runners/plugins.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
     { "path": "lib/sources/fd.js",           "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
     { "path": "lib/sources/qutebrowser.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
-    { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
-    { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] }
+    { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"],
+      "equivalent": [
+        { "line": 56, "kind": "lt->le",
+          "reason": "in execArgv, `for (var i = 0; i < s.length; i++)` -> `i <= s.length`: at i == s.length, charAt() returns '' which falls to the `else` branch and appends nothing, so the vector is identical. Proven by comparing execArgv's return value (original vs mutant) over ten inputs including quotes, trailing spaces and an unterminated quote - all identical." }
+      ] },
+    { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
+    { "path": "lib/frecency.js",         "lang": "javascript", "tests": ["node", "--test", "tests/js/frecency.test.js"] },
+    { "path": "lib/view.js",             "lang": "javascript", "tests": ["node", "--test", "tests/js/view.test.js"] },
+    { "path": "lib/runners/help.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/help.test.js"] }
   ],
   "exempt": [
     { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },
     { "path": "install.sh", "reason": "installer plumbing (copy + keybinding + optional enable); exercised by the shell and e2e kinds." },
-    { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/* parsers; exercised by the integration and e2e kinds." }
+    { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/* parsers; exercised by the integration and e2e kinds." },
+    { "path": "bin/omarchy-runner-record", "reason": "the frecency store's read/decay/write plumbing; the ranking it feeds (lib/frecency.js) is a mutation target, and the store's effect is pinned by the applications defaults tests." }
   ]
 }

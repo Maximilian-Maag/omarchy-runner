@@ -92,3 +92,40 @@ test('places map to open actions and serve as defaults', () => {
   assert.equal(Places.defaults(ctx).length, 1);
   assert.deepEqual(Places.query('x', {}), []);
 });
+
+// ── applications: the empty-query screen ────────────────────────────────
+test('applications defaults are the most-used, most first', () => {
+  const entries = ['a', 'b', 'c'].map(n => ({ name: n, exec: n }));
+  const ctx = { desktopEntries: entries, usage: { 'app:b': { count: 5 }, 'app:a': { count: 2 } } };
+  assert.deepEqual(Apps.defaults(ctx).map(r => r.id), ['app:b', 'app:a']);
+});
+
+test('applications defaults are empty without usage, and capped', () => {
+  const entries = ['a', 'b'].map(n => ({ name: n, exec: n }));
+  assert.deepEqual(Apps.defaults({ desktopEntries: entries }), []);
+  assert.deepEqual(Apps.defaults(undefined), []);
+
+  const many = [];
+  const usage = {};
+  for (let i = 0; i < 12; i++) { many.push({ name: 'n' + i, exec: 'e' + i }); usage['app:e' + i] = { count: 1 }; }
+  assert.equal(Apps.defaults({ desktopEntries: many, usage }).length, 8);
+});
+
+test('application candidates carry the comment and the icon', () => {
+  const ctx = { desktopEntries: [{ name: 'X', exec: 'x', comment: 'A tool', icon: 'x-icon' }] };
+  const c = Apps.query('x', ctx)[0];
+  assert.equal(c.subtitle, 'A tool');
+  assert.equal(c.icon, 'x-icon');
+});
+
+test('application candidates fall back when comment and icon are absent', () => {
+  const c = Apps.query('x', { desktopEntries: [{ name: 'X', exec: 'x' }] })[0];
+  assert.equal(c.subtitle, 'x');
+  assert.equal(c.icon, '');
+});
+
+test('a zero count still ranks below a used entry', () => {
+  const entries = [{ name: 'a', exec: 'a' }, { name: 'b', exec: 'b' }];
+  const ctx = { desktopEntries: entries, usage: { 'app:a': { count: 0 }, 'app:b': { count: 1 } } };
+  assert.deepEqual(Apps.defaults(ctx).map(r => r.id), ['app:b', 'app:a']);
+});

@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+'use strict';
+// omarchy-runner-record <id> — bump the frecency counter for a chosen row.
+//
+// The launcher calls this (detached) when a row is activated. It decays every
+// stored count a little and increments the chosen one, so a launcher surfaces
+// what the user actually picks *lately* without letting one old favourite
+// dominate forever. The file is a tiny JSON map: { id: { count } }.
+//
+// Overridable for tests:
+//   OMARCHY_RUNNER_STATE_DIR   the state dir (default ~/.local/state/omarchy-runner)
+//   OMARCHY_RUNNER_USAGE_FILE  the usage file, overriding the dir
+//
+// It never fails loudly: a missing or malformed store is treated as empty, and a
+// write error is swallowed — recording usage must never break a launch.
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+const id = process.argv[2];
+if (!id) process.exit(0);
+
+const stateDir = process.env.OMARCHY_RUNNER_STATE_DIR ||
+  path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'),
+            'omarchy-runner');
+const file = process.env.OMARCHY_RUNNER_USAGE_FILE || path.join(stateDir, 'usage.json');
+
+const DECAY = 0.9;
+const MAX_ENTRIES = 200;
+
+function read(p) {
+  try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; }
+}
+
+let data;
+try { data = JSON.parse(read(file)); } catch (e) { data = null; }
+if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
+
+// Decay, drop what has faded away, keep the store bounded.
+const next = {};
+for (const key of Object.keys(data)) {
+  const decayed = Math.floor((Number(data[key] && data[key].count) || 0) * DECAY);
+  if (decayed > 0) next[key] = { count: decayed };
+}
+const current = next[id] ? next[id].count : (Number(data[id] && data[id].count) || 0);
+next[id] = { count: current + 1 };
+
+// Bound the store: if it grew, keep the MAX_ENTRIES most-used.
+const keys = Object.keys(next);
+if (keys.length > MAX_ENTRIES) {
+  keys.sort((a, b) => next[b].count - next[a].count);
+  const trimmed = {};
+  for (const key of keys.slice(0, MAX_ENTRIES)) trimmed[key] = next[key];
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { /* ignore */ }
+  try { fs.writeFileSync(file, JSON.stringify(trimmed)); } catch (e) { /* ignore */ }
+} else {
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { /* ignore */ }
+  try { fs.writeFileSync(file, JSON.stringify(next)); } catch (e) { /* ignore */ }
+}

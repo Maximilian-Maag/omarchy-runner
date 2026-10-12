@@ -8,6 +8,7 @@ const Bookmarks = require('../../lib/runners/bookmarks.js');
 const Plugins = require('../../lib/runners/plugins.js');
 
 const HOME = '/tmp/u';
+const NL = String.fromCharCode(10);
 
 // ── fd argv builder ─────────────────────────────────────────────────────
 test('buildArgs refuses a query shorter than two chars or a missing home', () => {
@@ -40,9 +41,32 @@ test('buildArgs defaults the cap to 50 even when max is 0', () => {
 });
 
 test('parseOutput drops blank lines and trims', () => {
-  assert.deepEqual(Fd.parseOutput('/a/b\n\n  /c/d  \n'), ['/a/b', '/c/d']);
+  assert.deepEqual(Fd.parseOutput('/a/b' + NL + NL + '  /c/d  ' + NL), ['/a/b', '/c/d']);
   assert.deepEqual(Fd.parseOutput(''), []);
   assert.deepEqual(Fd.parseOutput(null), []);
+});
+
+test('shouldSearch refuses command mode, keyword queries and short text', () => {
+  const se = { g: 'u' };
+  assert.equal(Fd.shouldSearch({ mode: 'command', text: 'ls' }, se), false);
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'a' }, se), false);
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'g cats' }, se), false);
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'notes' }, se), true);
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'g cats' }, {}), true);   // no keyword table
+  assert.equal(Fd.shouldSearch(null, se), false);
+});
+
+test('shouldSearch accepts a plain two-character query', () => {
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'ab' }, {}), true);
+});
+
+test('shouldSearch accepts a lone keyword (no rest to search)', () => {
+  assert.equal(Fd.shouldSearch({ mode: 'search', text: 'go' }, { go: 'u' }), true);
+});
+
+test('accepts guards against a stale async result', () => {
+  assert.equal(Fd.accepts(3, 3), true);
+  assert.equal(Fd.accepts(2, 3), false);
 });
 
 // ── files runner ────────────────────────────────────────────────────────
@@ -68,7 +92,8 @@ test('files runner tolerates a missing context and blank hits', () => {
 
 // ── qutebrowser bookmark parsing ────────────────────────────────────────
 test('parseBookmarks reads "URL TITLE" lines', () => {
-  const out = Qute.parseBookmarks('https://a.example/ Page A\n\nhttps://b.example/ Page B\n');
+  const out = Qute.parseBookmarks('https://a.example/ Page A' + NL + NL +
+                                  'https://b.example/ Page B' + NL);
   assert.deepEqual(out, [
     { url: 'https://a.example/', title: 'Page A' },
     { url: 'https://b.example/', title: 'Page B' }
@@ -76,12 +101,13 @@ test('parseBookmarks reads "URL TITLE" lines', () => {
 });
 
 test('parseBookmarks skips lines without both fields', () => {
-  assert.deepEqual(Qute.parseBookmarks('https://lonely.example/\n   \nnonsense'), []);
+  assert.deepEqual(Qute.parseBookmarks('https://lonely.example/' + NL + '   ' + NL + 'nonsense'), []);
   assert.deepEqual(Qute.parseBookmarks(null), []);
 });
 
 test('parseQuickmarks reads "KEY URL" lines', () => {
-  const out = Qute.parseQuickmarks('gh https://github.com/\n\nyt https://youtube.com/\n');
+  const out = Qute.parseQuickmarks('gh https://github.com/' + NL + NL +
+                                   'yt https://youtube.com/' + NL);
   assert.deepEqual(out, [
     { key: 'gh', url: 'https://github.com/', title: 'gh' },
     { key: 'yt', url: 'https://youtube.com/', title: 'yt' }
@@ -111,4 +137,10 @@ test('plugins runner exposes the machine command list', () => {
   const invert = out.find(r => r.id === 'plugin:invert-window');
   assert.equal(invert.actions[0].value, 'omarchy-toggle-invert window');
   assert.equal(invert.category, 'Commands');
+});
+
+test('plugins runner also fronts the first-party overlays', () => {
+  const ids = Plugins.query().map(r => r.id);
+  assert.ok(ids.includes('plugin:clipboard'));
+  assert.ok(ids.includes('plugin:emojis'));
 });

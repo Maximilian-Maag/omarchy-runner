@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "Maximilian-Maag.runner",
   "name": "Runner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Maximilian-Maag",
   "license": "MIT",
   "description": "A KRunner-style command launcher for the Omarchy shell: ALT+SPACE opens a centered, theme-following search box that fuzzy-matches applications, calculations, files, bookmarks, windows, sessions, web searches and plugin commands.",
@@ -17,8 +17,9 @@
     "features": [
       "ALT+SPACE opens a centered launcher that reuses the Omarchy menu's own components (qs.Ui) so it follows the applied theme",
       "Applications, calculator (qalc with a built-in fallback), web search keywords, files (fd, $HOME), bookmarks, places, windows, sessions",
-      "The machine's own plugin commands (invert, PDF night, passkey broker) as rows",
-      "'>' or '=' runs a shell command",
+      "The machine's own plugin commands (invert, PDF night, passkey broker, clipboard, emoji) and a tips row as rows",
+      "Frecency: the empty-query screen shows the applications you actually use, and frequent picks rank higher",
+      "'>' or '=' runs a shell command; '?' shows the tips; Tab cycles a row's actions",
       "Pure-JS engine with unit/regression/integration/shell/js/e2e tests and 100% mutation kill rate"
     ],
     "bindings": [

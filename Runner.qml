@@ -12,8 +12,11 @@ import qs.Ui
 // chosen action. It reuses the shell's own components so it follows the theme.
 import "lib/query.js" as Query
 import "lib/fuzzy.js" as Fuzzy
+import "lib/frecency.js" as Frecency
+import "lib/view.js" as View
 import "lib/engine.js" as Engine
 import "lib/sources/context.js" as Ctx
+import "lib/sources/desktop.js" as Desktop
 import "lib/sources/fd.js" as Fd
 import "lib/runners/applications.js" as Apps
 import "lib/runners/calculator.js" as Calc
@@ -24,6 +27,7 @@ import "lib/runners/places.js" as Places
 import "lib/runners/files.js" as Files
 import "lib/runners/bookmarks.js" as Bookmarks
 import "lib/runners/plugins.js" as Commands
+import "lib/runners/help.js" as Help
 
 Item {
   id: root
@@ -36,9 +40,17 @@ Item {
   property bool opened: false
   property string filterText: ""
   property int selectedIndex: 0
+  property int actionIndex: 0
   property var rows: []
-  property var context: ({ desktopEntries: [], windows: [], places: [], bookmarks: [], searchengines: {}, home: "" })
+  property var context: ({ desktopEntries: [], windows: [], places: [], bookmarks: [], searchengines: {}, usage: {}, home: "" })
   property var fileHits: []
+  // File search is async: a token tags each run so a stale result cannot
+  // overwrite a newer query's list, and a small cache avoids re-hitting the
+  // disk when the user types back and forth.
+  property int fileSearchToken: 0
+  property int pendingFileToken: 0
+  property string pendingFileQuery: ""
+  property var fileCache: ({})
 
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
@@ -63,6 +75,7 @@ Item {
     if (payload.initialQuery) filterText = String(payload.initialQuery)
     else filterText = ""
     selectedIndex = 0
+    actionIndex = 0
     fileHits = []
     opened = true
     reloadContext()
@@ -83,22 +96,43 @@ Item {
     contextProc.running = true
   }
 
+  // A shallow copy with fileHits folded in, so the bound `context` property is
+  // never mutated in place.
+  function contextWithFiles(hits) {
+    var o = ({})
+    for (var k in context) o[k] = context[k]
+    o.fileHits = hits
+    return o
+  }
+
   function rebuild() {
-    var ctx = context
-    ctx.fileHits = fileHits
     rows = Engine.run({
       query: Query.parse(filterText),
       fuzzy: Fuzzy,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands],
-      ctx: ctx,
+      frecency: Frecency.bonus,
+      weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
+      perRunnerCap: 8,
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help],
+      ctx: contextWithFiles(fileHits),
       max: 40
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
+    actionIndex = 0
   }
 
-  // Files come from fd asynchronously: debounce, then let the result rebuild the
-  // list. A short/empty query never touches the disk.
+  // Files come from fd asynchronously, and only when the query is actually a
+  // file search (never for ">cmd" or a web-search keyword). A cached result for
+  // the same query is used immediately.
   function scheduleFileSearch() {
+    if (!Fd.shouldSearch(Query.parse(filterText), context.searchengines)) {
+      if (fileHits.length > 0) { fileHits = []; rebuild() }
+      return
+    }
+    if (fileCache[filterText]) {
+      fileHits = fileCache[filterText]
+      rebuild()
+      return
+    }
     fileSearchTimer.restart()
   }
 
@@ -108,6 +142,9 @@ Item {
       if (fileHits.length > 0) { fileHits = []; rebuild() }
       return
     }
+    fileSearchToken = fileSearchToken + 1
+    pendingFileToken = fileSearchToken
+    pendingFileQuery = filterText
     fdProc.command = args
     fdProc.running = true
   }
@@ -115,15 +152,35 @@ Item {
   function move(delta) {
     if (rows.length === 0) return
     selectedIndex = Math.max(0, Math.min(rows.length - 1, selectedIndex + delta))
+    actionIndex = 0
+  }
+
+  function rowActionCount() {
+    var r = rows[selectedIndex]
+    return (r && r.actions) ? r.actions.length : 0
+  }
+
+  function cycleAction() {
+    actionIndex = View.cycleIndex(actionIndex, rowActionCount())
+  }
+
+  function recordUsage(id) {
+    if (!id) return
+    Util.execArgv(["node", root.pluginDir + "bin/omarchy-runner-record", String(id)])
   }
 
   function activate(row) {
     if (!row || !row.actions || row.actions.length === 0) return
-    var a = row.actions[0]
+    var a = row.actions[Math.min(actionIndex, row.actions.length - 1)]
+    recordUsage(row.id)
     root.close()
-    if (a.type === "command" || a.type === "launch") {
-      if (a.terminal) Util.execDetached("uwsm-app -- xdg-terminal-exec -- " + a.value)
-      else Util.execDetached(a.value)
+    if (a.type === "command") {
+      Util.execDetached(a.value)
+    } else if (a.type === "launch") {
+      var argv = Desktop.execArgv(a.value)
+      if (argv.length === 0) return
+      if (a.terminal) Util.execArgv(["uwsm-app", "--", "xdg-terminal-exec", "--"].concat(argv))
+      else Util.execArgv(argv)
     } else if (a.type === "open") {
       Util.execArgv(["xdg-open", String(a.value)])
     } else if (a.type === "focus") {
@@ -157,7 +214,10 @@ Item {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        root.fileHits = Fd.parseOutput(text)
+        if (!Fd.accepts(root.pendingFileToken, root.fileSearchToken)) return
+        var hits = Fd.parseOutput(text)
+        root.fileHits = hits
+        root.fileCache = View.remember(root.fileCache, root.pendingFileQuery, hits, 20)
         root.rebuild()
       }
     }
@@ -198,12 +258,13 @@ Item {
         TextField {
           id: field
           width: parent.width
-          placeholderText: "Runner — type to search, '>' for a command…"
+          placeholderText: "Runner — type to search, '>' for a command, '?' for tips…"
           foreground: root.foreground
           accent: root.accent
           onTextChanged: {
             root.filterText = text
             root.selectedIndex = 0
+            root.actionIndex = 0
             root.rebuild()
             root.scheduleFileSearch()
           }
@@ -213,6 +274,7 @@ Item {
             else if (event.key === Qt.Key_Down) { root.move(1); event.accepted = true }
             else if (event.key === Qt.Key_PageUp) { root.move(-6); event.accepted = true }
             else if (event.key === Qt.Key_PageDown) { root.move(6); event.accepted = true }
+            else if (event.key === Qt.Key_Tab) { root.cycleAction(); event.accepted = true }
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
               root.activate(root.rows[root.selectedIndex]); event.accepted = true
             }
@@ -229,9 +291,34 @@ Item {
             radius: Style.cornerRadius
             color: index === root.selectedIndex ? Color.menu.selectedBackground : "transparent"
 
-            Column {
+            Item {
+              id: iconBox
+              width: Style.font.title
+              height: Style.font.title
               anchors.left: parent.left
               anchors.leftMargin: Style.space(10)
+              anchors.verticalCenter: parent.verticalCenter
+
+              Image {
+                anchors.fill: parent
+                visible: View.iconKind(modelData.icon) === "image"
+                source: visible ? ("file://" + modelData.icon) : ""
+                fillMode: Image.PreserveAspectFit
+                sourceSize.height: Style.font.title
+              }
+              Text {
+                anchors.centerIn: parent
+                visible: View.iconKind(modelData.icon) !== "image"
+                text: modelData.title.length > 0 ? modelData.title.charAt(0).toUpperCase() : "•"
+                color: index === root.selectedIndex ? root.accent : Color.muted
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+              }
+            }
+
+            Column {
+              anchors.left: iconBox.right
+              anchors.leftMargin: Style.space(8)
               anchors.right: parent.right
               anchors.rightMargin: Style.space(10)
               anchors.verticalCenter: parent.verticalCenter
@@ -251,7 +338,14 @@ Item {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 visible: modelData.subtitle !== ""
-                text: modelData.category + (modelData.subtitle ? "  ·  " + modelData.subtitle : "")
+                text: {
+                  var base = modelData.category + (modelData.subtitle ? "  ·  " + modelData.subtitle : "")
+                  if (index === root.selectedIndex && modelData.actions && modelData.actions.length > 1) {
+                    var a = modelData.actions[Math.min(root.actionIndex, modelData.actions.length - 1)]
+                    return base + "    [Tab] " + a.title
+                  }
+                  return base
+                }
                 color: Color.muted
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
