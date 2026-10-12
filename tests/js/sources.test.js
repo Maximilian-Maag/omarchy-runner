@@ -1,0 +1,87 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const Desktop = require('../../lib/sources/desktop.js');
+const Context = require('../../lib/sources/context.js');
+
+const SAMPLE = [
+  '[Desktop Entry]',
+  'Type=Application',
+  'Name=Firefox',
+  'Name[de]=Feuerfuchs',
+  'Exec=firefox %u',
+  'Comment=Web browser',
+  'Icon=firefox',
+  'Keywords=web;browser;',
+  'Terminal=false',
+  ''
+].join('\n');
+
+test('parseDesktopEntry reads the [Desktop Entry] group', () => {
+  const e = Desktop.parseDesktopEntry(SAMPLE);
+  assert.equal(e.name, 'Firefox');           // first Name wins, localised ignored
+  assert.equal(e.exec, 'firefox');           // field codes stripped
+  assert.equal(e.comment, 'Web browser');
+  assert.equal(e.icon, 'firefox');
+  assert.equal(e.keywords, 'web browser');   // ; -> space
+  assert.equal(e.terminal, false);
+});
+
+test('parseDesktopEntry rejects non-applications and hidden entries', () => {
+  assert.equal(Desktop.parseDesktopEntry('[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\nExec=x'),
+               null);
+  assert.equal(Desktop.parseDesktopEntry('[Desktop Entry]\nType=Link\nName=X\nExec=x'), null);
+  assert.equal(Desktop.parseDesktopEntry('[Desktop Entry]\nType=Application\nExec=x'), null);
+  assert.equal(Desktop.parseDesktopEntry('[Desktop Entry]\nType=Application\nName=X'), null);
+});
+
+test('parseDesktopEntry ignores keys outside the entry group', () => {
+  const txt = '[Desktop Action foo]\nName=Nope\n[Desktop Entry]\nType=Application\nName=Yes\nExec=y';
+  assert.equal(Desktop.parseDesktopEntry(txt).name, 'Yes');
+});
+
+test('Terminal=true is recognised', () => {
+  assert.equal(Desktop.parseDesktopEntry('[Desktop Entry]\nType=Application\nName=X\nExec=x\nTerminal=true').terminal,
+               true);
+});
+
+test('stripFieldCodes removes launcher field codes', () => {
+  assert.equal(Desktop.stripFieldCodes('foo %U %f %i bar'), 'foo bar');
+  assert.equal(Desktop.stripFieldCodes('plain'), 'plain');
+});
+
+test('parseContext keeps valid rows and drops malformed ones', () => {
+  const ctx = Context.parseContext(JSON.stringify({
+    desktopEntries: [{ name: 'A', exec: 'a' }, { name: 'B' }],
+    windows: [{ title: 'W' }, {}],
+    places: [{ path: '/x' }],
+    searchengines: { g: 'u' },
+    home: '/h'
+  }));
+  assert.equal(ctx.desktopEntries.length, 1);
+  assert.equal(ctx.windows.length, 1);
+  assert.equal(ctx.places.length, 1);
+  assert.equal(ctx.searchengines.g, 'u');
+  assert.equal(ctx.home, '/h');
+});
+
+test('parseContext is empty-but-valid on bad input', () => {
+  for (const bad of ['not json', '', null, undefined, '123', '[]']) {
+    const ctx = Context.parseContext(bad);
+    assert.deepEqual(ctx.desktopEntries, []);
+    assert.deepEqual(ctx.windows, []);
+    assert.deepEqual(ctx.places, []);
+    assert.deepEqual(ctx.searchengines, {});
+    assert.equal(ctx.home, '');
+  }
+});
+
+test('keys before the [Desktop Entry] header are ignored', () => {
+  const txt = 'Name=Early\nExec=early\n[Desktop Entry]\nType=Application\nName=Real\nExec=real\n';
+  assert.equal(Desktop.parseDesktopEntry(txt).name, 'Real');
+});
+
+test('a value may itself contain "="', () => {
+  const txt = '[Desktop Entry]\nType=Application\nName=X\nExec=foo --opt=a=b\n';
+  assert.equal(Desktop.parseDesktopEntry(txt).exec, 'foo --opt=a=b');
+});

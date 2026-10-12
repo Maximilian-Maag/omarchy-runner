@@ -1,0 +1,82 @@
+#!/bin/bash
+# omarchy-runner installer.
+#
+# Installs the plugin into the user's Omarchy plugin directory, wires the
+# ALT+SPACE keybinding, and (optionally) enables it in the running shell.
+#
+# Everything is user-level, so no root is needed. Two switches exist so the
+# installer is safe to exercise in tests and never surprises you:
+#   OMARCHY_RUNNER_SKIP_IPC=1     do not talk to the running shell (no rescan/enable)
+#   OMARCHY_RUNNER_INSTALL_DEPS=1 install the optional calculator backend (libqalculate)
+set -euo pipefail
+
+PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLUGIN_ID="Maximilian-Maag.runner"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+DEST="$CONFIG_HOME/omarchy/plugins/$PLUGIN_ID"
+HYPR_DIR="$CONFIG_HOME/hypr"
+BINDINGS="$HYPR_DIR/runner-bindings.lua"
+
+echo "omarchy-runner: installing $PLUGIN_ID"
+
+# 1. Validate the manifest before touching anything.
+if command -v omarchy >/dev/null 2>&1; then
+  omarchy plugin validate "$PLUGIN_DIR"
+fi
+
+# 2. Copy the runtime files into the plugin directory. The plugin manager
+#    rejects symlinks inside a plugin, so this is a copy, not a link.
+mkdir -p "$DEST/bin" "$DEST/lib/runners" "$DEST/lib/sources"
+cp "$PLUGIN_DIR/manifest.json" "$DEST/manifest.json"
+cp "$PLUGIN_DIR/Runner.qml" "$DEST/Runner.qml"
+cp "$PLUGIN_DIR"/lib/*.js "$DEST/lib/"
+cp "$PLUGIN_DIR"/lib/runners/*.js "$DEST/lib/runners/"
+cp "$PLUGIN_DIR"/lib/sources/*.js "$DEST/lib/sources/"
+cp "$PLUGIN_DIR/bin/omarchy-runner-context" "$DEST/bin/omarchy-runner-context"
+chmod 755 "$DEST/bin/omarchy-runner-context"
+echo "omarchy-runner: installed to $DEST"
+
+# 3. Keybinding: a self-contained fragment required from hyprland.lua, so the
+#    user's own bindings.lua is never edited.
+mkdir -p "$HYPR_DIR"
+cat > "$BINDINGS" <<'LUA'
+-- omarchy-runner: ALT+SPACE opens the launcher (SUPER+SPACE stays the menu).
+o.bind("ALT + SPACE", "Runner", "omarchy-shell shell toggle Maximilian-Maag.runner '{}'")
+LUA
+echo "omarchy-runner: wrote $BINDINGS"
+
+MAIN="$HYPR_DIR/hyprland.lua"
+REQUIRE_LINE='require("hypr.runner-bindings")'
+if [ -f "$MAIN" ] && grep -qF "$REQUIRE_LINE" "$MAIN"; then
+  echo "omarchy-runner: hyprland.lua already requires the bindings"
+elif [ -f "$MAIN" ]; then
+  printf '\n-- omarchy-runner\n%s\n' "$REQUIRE_LINE" >> "$MAIN"
+  echo "omarchy-runner: added require to $MAIN (run: hyprctl reload)"
+else
+  echo "omarchy-runner: $MAIN not found — add this line yourself: $REQUIRE_LINE" >&2
+fi
+
+# 4. Optional backend dependency. Kept off by default: `omarchy pkg add` is
+#    biometric-gated and must be a deliberate choice.
+if [ -n "${OMARCHY_RUNNER_INSTALL_DEPS:-}" ]; then
+  if command -v qalc >/dev/null 2>&1; then
+    echo "omarchy-runner: qalc already present"
+  else
+    echo "omarchy-runner: installing libqalculate (qalc)…"
+    omarchy pkg add libqalculate
+  fi
+else
+  echo "omarchy-runner: calculator uses its built-in parser; for units/currency run:"
+  echo "    OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh    (needs your key/password)"
+fi
+
+# 5. Enable in the running shell (optional).
+if [ -n "${OMARCHY_RUNNER_SKIP_IPC:-}" ]; then
+  echo "omarchy-runner: skipping shell IPC (OMARCHY_RUNNER_SKIP_IPC set)"
+elif command -v omarchy-shell >/dev/null 2>&1; then
+  omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  omarchy plugin enable "$PLUGIN_ID" >/dev/null 2>&1 || true
+  echo "omarchy-runner: enabled in the shell"
+fi
+
+echo "omarchy-runner: done — press ALT+SPACE"

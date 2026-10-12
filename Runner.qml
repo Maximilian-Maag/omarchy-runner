@@ -5,15 +5,22 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-// Runner — de-risk scaffold.
+// omarchy-runner — a KRunner-style launcher inside the Omarchy shell.
 //
-// Proves two things before the real design is committed to:
-//   1. a THIRD-PARTY plugin directory can `import qs.Ui` / `qs.Commons`
-//      (so it inherits the menu's components, colours and theme);
-//   2. the `menu` summon/toggle lifecycle works for a non-omarchy.* id.
-//
-// Surface mirrors omarchy.menu: a fullscreen layer-shell PanelWindow on the
-// overlay layer with exclusive keyboard focus, and a centered card.
+// The engine (lib/*.js) is pure and fully tested; this file is only the view:
+// it gathers the context, calls the engine, renders the rows and runs the
+// chosen action. It reuses the shell's own components so it follows the theme.
+import "lib/query.js" as Query
+import "lib/fuzzy.js" as Fuzzy
+import "lib/engine.js" as Engine
+import "lib/sources/context.js" as Ctx
+import "lib/runners/applications.js" as Apps
+import "lib/runners/calculator.js" as Calc
+import "lib/runners/web.js" as Web
+import "lib/runners/windows.js" as Windows
+import "lib/runners/sessions.js" as Sessions
+import "lib/runners/places.js" as Places
+
 Item {
   id: root
 
@@ -25,11 +32,35 @@ Item {
   property bool opened: false
   property string filterText: ""
   property int selectedIndex: 0
+  property var rows: []
+  property var context: ({ desktopEntries: [], windows: [], places: [], searchengines: {}, home: "" })
+
+  readonly property string pluginDir: {
+    var u = String(Qt.resolvedUrl("."))
+    if (u.indexOf("file://") === 0) u = u.substring(7)
+    if (u.length > 0 && u.charAt(u.length - 1) !== "/") u += "/"
+    return u
+  }
+
+  // ---- theme tokens (the menu's own) ----
+  property color background: Color.menu.background
+  property color foreground: Color.menu.text
+  property color accent: Color.menu.selectedText
+  property color scrim: Color.menu.scrim
+  property var borderSpec: Border.surfaceSpec("menu", "border", Color.menu.border, Math.max(1, Style.space(2)))
+  readonly property int cornerRadius: Style.cornerRadius
+  property int cardWidth: Math.min(Style.space(560), panel.width - Style.gapsOut * 2)
+  property int rowHeight: Math.max(Style.space(40), Style.font.title + Style.spacing.controlPaddingY * 2 + Style.space(6))
 
   function open(payloadJson) {
-    filterText = ""
+    var payload = ({})
+    try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
+    if (payload.initialQuery) filterText = String(payload.initialQuery)
+    else filterText = ""
     selectedIndex = 0
     opened = true
+    reloadContext()
+    rebuild()
     field.forceActiveFocus()
   }
 
@@ -39,33 +70,54 @@ Item {
 
   function ping() { return "ok" }
 
-  // ---- theme tokens (same as the menu) ----
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color accent: Color.menu.selectedText
-  property color scrim: Color.menu.scrim
-  property var borderSpec: Border.surfaceSpec("menu", "border", Color.menu.border, Math.max(1, Style.space(2)))
-  readonly property int cornerRadius: Style.cornerRadius
-  property int cardWidth: Math.min(Style.space(520), panel.width - Style.gapsOut * 2)
-  property int rowHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  // ---- data + engine ----
+  function reloadContext() {
+    contextProc.running = false
+    contextProc.running = true
+  }
 
-  // ---- scaffold runner: static rows, live-filtered ----
-  property var allRows: [
-    { label: "Scaffold OK — qs.Ui imported", detail: "This card is omarchy.menu's own components", icon: "✓" },
-    { label: "Applications runner", detail: "tier 1", icon: ">" },
-    { label: "Calculator runner", detail: "tier 1", icon: "=" },
-    { label: "Files (fd, $HOME)", detail: "tier 2", icon: "/" },
-    { label: "Windows / sessions", detail: "tier 1", icon: "@" }
-  ]
-  readonly property var rows: {
-    if (!filterText) return allRows
-    var q = filterText.toLowerCase()
-    return allRows.filter(function(r) { return r.label.toLowerCase().indexOf(q) !== -1 })
+  function rebuild() {
+    rows = Engine.run({
+      query: Query.parse(filterText),
+      fuzzy: Fuzzy,
+      runners: [Apps, Calc, Web, Windows, Sessions, Places],
+      ctx: context,
+      max: 40
+    })
+    if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
   }
 
   function move(delta) {
     if (rows.length === 0) return
     selectedIndex = Math.max(0, Math.min(rows.length - 1, selectedIndex + delta))
+  }
+
+  function activate(row) {
+    if (!row || !row.actions || row.actions.length === 0) return
+    var a = row.actions[0]
+    root.close()
+    if (a.type === "command" || a.type === "launch") {
+      if (a.terminal) Util.execDetached("uwsm-app -- xdg-terminal-exec -- " + a.value)
+      else Util.execDetached(a.value)
+    } else if (a.type === "open") {
+      Util.execArgv(["xdg-open", String(a.value)])
+    } else if (a.type === "focus") {
+      Util.execDetached("hyprctl dispatch 'hl.dsp.focus({ window = \"address:" + a.value + "\" })'")
+    } else if (a.type === "copy") {
+      Util.execDetached("printf %s " + Util.shellQuote(a.value) + " | wl-copy")
+    }
+  }
+
+  Process {
+    id: contextProc
+    command: ["node", root.pluginDir + "bin/omarchy-runner-context"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.context = Ctx.parseContext(text)
+        root.rebuild()
+      }
+    }
   }
 
   PanelWindow {
@@ -95,45 +147,27 @@ Item {
 
       MouseArea { anchors.fill: parent; onClicked: {} }
 
-      Item {
-        id: keyCatcher
-        anchors.fill: parent
-        focus: true
-        Keys.priority: Keys.BeforeItem
-        Keys.onPressed: function(event) {
-          if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
-          else if (event.key === Qt.Key_Up) { root.move(-1); event.accepted = true }
-          else if (event.key === Qt.Key_Down) { root.move(1); event.accepted = true }
-          else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.close(); event.accepted = true }
-        }
-      }
-
       Column {
         id: column
         anchors.fill: parent
         spacing: Style.spacing.md
 
-        Text {
-          textFormat: Text.PlainText
-          width: parent.width
-          text: "Runner (scaffold)"
-          color: root.accent
-          font.family: Style.font.family
-          font.pixelSize: Style.font.title
-        }
-
         TextField {
           id: field
           width: parent.width
-          placeholderText: "Type to search…"
-          color: root.foreground
+          placeholderText: "Runner — type to search, '>' for a command…"
+          foreground: root.foreground
           accent: root.accent
-          onTextChanged: { root.filterText = text; root.selectedIndex = 0 }
+          onTextChanged: { root.filterText = text; root.selectedIndex = 0; root.rebuild() }
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
             else if (event.key === Qt.Key_Up) { root.move(-1); event.accepted = true }
             else if (event.key === Qt.Key_Down) { root.move(1); event.accepted = true }
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.close(); event.accepted = true }
+            else if (event.key === Qt.Key_PageUp) { root.move(-6); event.accepted = true }
+            else if (event.key === Qt.Key_PageDown) { root.move(6); event.accepted = true }
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+              root.activate(root.rows[root.selectedIndex]); event.accepted = true
+            }
           }
         }
 
@@ -144,18 +178,36 @@ Item {
             required property int index
             width: column.width
             height: root.rowHeight
-            color: index === root.selectedIndex ? Color.menu.selectedBackground : "transparent"
             radius: Style.cornerRadius
+            color: index === root.selectedIndex ? Color.menu.selectedBackground : "transparent"
 
-            Text {
+            Column {
               anchors.left: parent.left
-              anchors.leftMargin: Style.space(8)
+              anchors.leftMargin: Style.space(10)
+              anchors.right: parent.right
+              anchors.rightMargin: Style.space(10)
               anchors.verticalCenter: parent.verticalCenter
-              textFormat: Text.PlainText
-              text: modelData.icon + "  " + modelData.label + "   —   " + modelData.detail
-              color: root.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.body
+              spacing: 0
+
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: modelData.title
+                color: index === root.selectedIndex ? root.accent : root.foreground
+                font.family: Style.font.family
+                font.pixelSize: Style.font.title
+              }
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                visible: modelData.subtitle !== ""
+                text: modelData.category + (modelData.subtitle ? "  ·  " + modelData.subtitle : "")
+                color: Color.muted
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+              }
             }
           }
         }
@@ -163,7 +215,9 @@ Item {
         Text {
           width: parent.width
           textFormat: Text.PlainText
-          text: root.rows.length + " result(s) — Esc to close"
+          text: root.rows.length === 0
+                ? (root.filterText === "" ? "Type to search…" : "No matches")
+                : root.rows.length + " result(s)"
           color: Color.muted
           font.family: Style.font.family
           font.pixelSize: Style.font.caption

@@ -1,0 +1,46 @@
+{
+  "checker": 3,
+  "plugin": true,
+  "shell_style": true,
+  "shebang": "bash",
+  "ignore": [],
+  "allow": {
+    "symlinks": {},
+    "artifacts": {},
+    "secrets": {},
+    "abs_path": {}
+  },
+  "tests": {
+    "kinds": [
+      "unit",
+      "regression",
+      "integration",
+      "shell",
+      "js",
+      "e2e"
+    ],
+    "integration_applicable": true,
+    "files": {
+      "unit": "tests/test_unit_*.py",
+      "regression": "tests/test_regression_*.py",
+      "integration": "tests/test_integration_*.py",
+      "shell": "tests/shell/test_*.sh",
+      "js": "tests/js/*.test.js",
+      "e2e": "tests/e2e/test_*.sh"
+    },
+    "runner": "tools/run_tests.sh",
+    "mutator": "tools/mutator.py",
+    "mutation_config": "tests/mutation.json",
+    "ci": ".github/workflows/test.yml",
+    "note": "six kinds (unit, regression, integration, shell, js, e2e) + policy as code; the runner logic lives in lib/*.js and is covered by the js kind and mutation targets",
+    "min_kill_rate": 0.8,
+    "source_globs": [
+      "lib/*.js",
+      "lib/runners/*.js",
+      "lib/sources/*.js",
+      "bin/*",
+      "install.sh",
+      "Runner.qml"
+    ]
+  }
+}

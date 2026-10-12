@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+'use strict';
+// omarchy-runner-context — gather the data the runner engine matches against
+// and print it as one JSON object on stdout.
+//
+// Everything is overridable by environment so the pipeline is testable without
+// a live session:
+//   OMARCHY_RUNNER_APPS_DIRS   colon-separated .desktop directories
+//   OMARCHY_RUNNER_WINDOWS_JSON  inline hyprctl-clients JSON (wins)
+//   OMARCHY_RUNNER_WINDOWS_FILE  path to a hyprctl-clients JSON file
+//   OMARCHY_RUNNER_SEARCHENGINES JSON object of { keyword: "url with {}" }
+// Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
+//
+// It reuses lib/sources/desktop.js so the .desktop parser has exactly one
+// implementation, shared with the tests.
+
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
+const Desktop = require(path.join(__dirname, '..', 'lib', 'sources', 'desktop.js'));
+
+function home() {
+  return process.env.HOME || os.homedir();
+}
+
+function appDirs() {
+  if (process.env.OMARCHY_RUNNER_APPS_DIRS) {
+    return process.env.OMARCHY_RUNNER_APPS_DIRS.split(':').filter(Boolean);
+  }
+  const dataHome = process.env.XDG_DATA_HOME || path.join(home(), '.local', 'share');
+  const dataDirs = (process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':');
+  const dirs = [path.join(dataHome, 'applications')];
+  for (const d of dataDirs) if (d) dirs.push(path.join(d, 'applications'));
+  return dirs;
+}
+
+function desktopEntries() {
+  const seen = {};
+  const out = [];
+  for (const dir of appDirs()) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const name of names) {
+      if (!name.endsWith('.desktop')) continue;
+      let text;
+      try { text = fs.readFileSync(path.join(dir, name), 'utf8'); } catch (e) { continue; }
+      const entry = Desktop.parseDesktopEntry(text);
+      if (!entry) continue;
+      if (seen[entry.exec]) continue;          // first definition wins
+      seen[entry.exec] = true;
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
+function windows() {
+  let raw = process.env.OMARCHY_RUNNER_WINDOWS_JSON || '';
+  if (!raw && process.env.OMARCHY_RUNNER_WINDOWS_FILE) {
+    try { raw = fs.readFileSync(process.env.OMARCHY_RUNNER_WINDOWS_FILE, 'utf8'); } catch (e) { raw = ''; }
+  }
+  if (!raw) {
+    try {
+      raw = execFileSync('hyprctl', ['clients', '-j'], { encoding: 'utf8', timeout: 2000 });
+    } catch (e) { raw = ''; }
+  }
+  let list;
+  try { list = JSON.parse(raw); } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  const out = [];
+  for (const w of list) {
+    if (!w || !w.title || !w.address) continue;
+    out.push({ title: w.title, class: w.class || '', address: w.address });
+  }
+  return out;
+}
+
+function places() {
+  const subs = [
+    ['Home', ''],
+    ['Downloads', 'Downloads'],
+    ['Documents', 'Documents'],
+    ['Pictures', 'Pictures'],
+    ['Music', 'Music'],
+    ['Videos', 'Videos']
+  ];
+  const out = [];
+  for (const [label, sub] of subs) {
+    const p = sub ? path.join(home(), sub) : home();
+    let ok = false;
+    try { ok = fs.statSync(p).isDirectory(); } catch (e) { ok = false; }
+    if (ok) out.push({ label: label, path: p });
+  }
+  return out;
+}
+
+function searchengines() {
+  if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
+    try {
+      const o = JSON.parse(process.env.OMARCHY_RUNNER_SEARCHENGINES);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) { /* fall through to the defaults */ }
+  }
+  return {
+    g: 'https://www.google.com/search?q={}',
+    dd: 'https://duckduckgo.com/?q={}',
+    yt: 'https://youtube.com/results?search_query={}',
+    gh: 'https://github.com/search?q={}',
+    wp: 'https://en.wikipedia.org/w/index.php?search={}'
+  };
+}
+
+process.stdout.write(JSON.stringify({
+  desktopEntries: desktopEntries(),
+  windows: windows(),
+  places: places(),
+  searchengines: searchengines(),
+  home: home()
+}));

@@ -1,0 +1,31 @@
+{
+  "_about": [
+    "Mutation-test targets for omarchy-runner. Every lib/*.js source is a target;",
+    "its `tests` command is the fast node:test module that covers it. The view",
+    "(Runner.qml), the installer and the context CLI are exempt with reasons — the",
+    "view is a thin renderer over the tested engine, and the other two are I/O",
+    "plumbing covered by the shell/integration/e2e kinds. min_kill_rate is the",
+    "floor: below it the run fails, and a target yielding no mutants fails too."
+  ],
+  "min_kill_rate": 0.8,
+  "timeout": 120,
+  "per_operator": 3,
+  "targets": [
+    { "path": "lib/fuzzy.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/fuzzy.test.js"] },
+    { "path": "lib/query.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/query.test.js"] },
+    { "path": "lib/engine.js",   "lang": "javascript", "tests": ["node", "--test", "tests/js/engine.test.js"] },
+    { "path": "lib/runners/applications.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/runners/calculator.js",   "lang": "javascript", "tests": ["node", "--test", "tests/js/calculator.test.js"] },
+    { "path": "lib/runners/web.js",          "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/runners/windows.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/runners/sessions.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/runners/places.js",       "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
+    { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] }
+  ],
+  "exempt": [
+    { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },
+    { "path": "install.sh", "reason": "installer plumbing (copy + keybinding + optional enable); exercised by the shell and e2e kinds." },
+    { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/desktop.js parser; exercised by the integration and e2e kinds." }
+  ]
+}

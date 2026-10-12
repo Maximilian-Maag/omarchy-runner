@@ -1,0 +1,80 @@
+"""Integration: bin/omarchy-runner-context -> parse -> engine, end to end.
+
+This is the real data path the QML view uses: gather the context with the CLI,
+parse it with the shipped parser, and match a query against it. The .desktop
+input is a throwaway tree so the test never reads the developer's real apps.
+"""
+import json
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+from _jsdrv import engine
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _write_desktop(directory, filename, body):
+    path = pathlib.Path(directory) / filename
+    path.write_text(body)
+    return path
+
+
+class ContextPipeline(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.apps = pathlib.Path(self.tmp.name) / "applications"
+        self.apps.mkdir()
+        _write_desktop(self.apps, "firefox.desktop",
+                       "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox\nKeywords=web;browser;\n")
+        _write_desktop(self.apps, "hidden.desktop",
+                       "[Desktop Entry]\nType=Application\nName=Hidden\nNoDisplay=true\nExec=hidden\n")
+        self.home = pathlib.Path(self.tmp.name) / "home"
+        (self.home / "Downloads").mkdir(parents=True)
+
+    def _run_cli(self):
+        env = dict(os.environ)
+        env.update({
+            "HOME": str(self.home),
+            "OMARCHY_RUNNER_APPS_DIRS": str(self.apps),
+            "OMARCHY_RUNNER_WINDOWS_JSON": json.dumps(
+                [{"title": "Editor", "class": "kitty", "address": "0x1"}]),
+            "OMARCHY_RUNNER_SEARCHENGINES": json.dumps({"g": "https://g/?q={}"}),
+        })
+        proc = subprocess.run(["node", str(ROOT / "bin" / "omarchy-runner-context")],
+                              capture_output=True, text=True, check=True, env=env, timeout=30)
+        return json.loads(proc.stdout)
+
+    def _parse(self, raw):
+        script = ("const C=require(process.argv[1]);"
+                  "process.stdout.write(JSON.stringify(C.parseContext(require('fs').readFileSync(0,'utf8'))));")
+        proc = subprocess.run(["node", "-e", script, str(ROOT / "lib" / "sources" / "context.js")],
+                              input=raw, capture_output=True, text=True, check=True)
+        return json.loads(proc.stdout)
+
+    def test_context_cli_produces_the_expected_shape(self):
+        raw = self._run_cli()
+        ctx = self._parse(json.dumps(raw))
+        self.assertEqual(len(ctx["desktopEntries"]), 1)          # Hidden dropped
+        self.assertEqual(ctx["desktopEntries"][0]["name"], "Firefox")
+        self.assertEqual(len(ctx["windows"]), 1)
+        self.assertTrue(any(p["label"] == "Downloads" for p in ctx["places"]))
+        self.assertEqual(ctx["searchengines"]["g"], "https://g/?q={}")
+
+    def test_query_matches_through_the_whole_pipeline(self):
+        ctx = self._parse(json.dumps(self._run_cli()))
+        rows = engine("fire", ctx)
+        self.assertEqual([r["id"] for r in rows], ["app:firefox"])
+
+    def test_window_from_the_cli_is_focusable(self):
+        ctx = self._parse(json.dumps(self._run_cli()))
+        rows = engine("editor", ctx)
+        self.assertEqual(rows[0]["actions"][0]["type"], "focus")
+        self.assertEqual(rows[0]["actions"][0]["value"], "0x1")
+
+
+if __name__ == "__main__":
+    unittest.main()
