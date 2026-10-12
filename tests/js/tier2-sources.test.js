@@ -1,0 +1,114 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const Fd = require('../../lib/sources/fd.js');
+const Qute = require('../../lib/sources/qutebrowser.js');
+const Files = require('../../lib/runners/files.js');
+const Bookmarks = require('../../lib/runners/bookmarks.js');
+const Plugins = require('../../lib/runners/plugins.js');
+
+const HOME = '/tmp/u';
+
+// ── fd argv builder ─────────────────────────────────────────────────────
+test('buildArgs refuses a query shorter than two chars or a missing home', () => {
+  assert.equal(Fd.buildArgs('', HOME), null);
+  assert.equal(Fd.buildArgs('a', HOME), null);
+  assert.equal(Fd.buildArgs('ab', ''), null);
+  assert.equal(Fd.buildArgs(null, HOME), null);
+});
+
+test('buildArgs scopes fd to home with a result cap', () => {
+  const args = Fd.buildArgs('  notes  ', HOME, 25);
+  assert.equal(args[0], 'fd');
+  assert.deepEqual(args.slice(1, 3), ['--search-path', HOME]);
+  assert.deepEqual(args.slice(3, 5), ['--max-results', '25']);
+  assert.equal(args[args.length - 1], 'notes');            // trimmed pattern last
+  assert.ok(args.includes('--hidden'));
+});
+
+test('buildArgs excludes the noisy cache and dependency trees', () => {
+  const args = Fd.buildArgs('ab', HOME);
+  assert.ok(args.includes('--exclude'));
+  assert.ok(args.includes('**/node_modules'));
+  assert.ok(args.includes('**/.cache'));
+  assert.ok(args.includes('**/site-packages'));
+});
+
+test('buildArgs defaults the cap to 50 even when max is 0', () => {
+  const args = Fd.buildArgs('ab', HOME, 0);
+  assert.deepEqual(args.slice(3, 5), ['--max-results', '50']);
+});
+
+test('parseOutput drops blank lines and trims', () => {
+  assert.deepEqual(Fd.parseOutput('/a/b\n\n  /c/d  \n'), ['/a/b', '/c/d']);
+  assert.deepEqual(Fd.parseOutput(''), []);
+  assert.deepEqual(Fd.parseOutput(null), []);
+});
+
+// ── files runner ────────────────────────────────────────────────────────
+test('files runner turns hits into candidates with a ~ path', () => {
+  const ctx = { home: HOME, fileHits: ['/tmp/u/Documents/report.pdf', '/etc/hosts'] };
+  const out = Files.query('report', ctx);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].id, 'file:/tmp/u/Documents/report.pdf');
+  assert.equal(out[0].title, 'report.pdf');
+  assert.equal(out[0].subtitle, '~/Documents/report.pdf');
+  assert.equal(out[1].subtitle, '/etc/hosts');
+  assert.equal(out[0].actions[0].type, 'open');
+  assert.equal(out[0].actions[0].value, '/tmp/u/Documents/report.pdf');
+});
+
+test('files runner tolerates a missing context and blank hits', () => {
+  assert.deepEqual(Files.query('x', {}), []);
+  assert.deepEqual(Files.query('x', { home: HOME, fileHits: ['', null] }), []);
+  assert.equal(Files.baseName('/a/b/c.txt'), 'c.txt');
+  assert.equal(Files.baseName('/foo'), 'foo');       // slash at index 0
+  assert.equal(Files.baseName('plain'), 'plain');
+});
+
+// ── qutebrowser bookmark parsing ────────────────────────────────────────
+test('parseBookmarks reads "URL TITLE" lines', () => {
+  const out = Qute.parseBookmarks('https://a.example/ Page A\n\nhttps://b.example/ Page B\n');
+  assert.deepEqual(out, [
+    { url: 'https://a.example/', title: 'Page A' },
+    { url: 'https://b.example/', title: 'Page B' }
+  ]);
+});
+
+test('parseBookmarks skips lines without both fields', () => {
+  assert.deepEqual(Qute.parseBookmarks('https://lonely.example/\n   \nnonsense'), []);
+  assert.deepEqual(Qute.parseBookmarks(null), []);
+});
+
+test('parseQuickmarks reads "KEY URL" lines', () => {
+  const out = Qute.parseQuickmarks('gh https://github.com/\n\nyt https://youtube.com/\n');
+  assert.deepEqual(out, [
+    { key: 'gh', url: 'https://github.com/', title: 'gh' },
+    { key: 'yt', url: 'https://youtube.com/', title: 'yt' }
+  ]);
+  assert.deepEqual(Qute.parseQuickmarks('onlykey'), []);
+});
+
+// ── bookmarks runner ────────────────────────────────────────────────────
+test('bookmarks runner maps entries to open actions', () => {
+  const ctx = { bookmarks: [{ url: 'https://x.example/', title: 'X' }, { url: 'https://y.example/' }] };
+  const out = Bookmarks.query('x', ctx);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].id, 'bookmark:https://x.example/');
+  assert.equal(out[0].category, 'Bookmarks');
+  assert.equal(out[0].actions[0].value, 'https://x.example/');
+  assert.equal(out[1].title, 'https://y.example/');        // falls back to the url
+  assert.deepEqual(Bookmarks.query('x', { bookmarks: [{ nope: 1 }] }), []);
+});
+
+// ── plugin command runner ───────────────────────────────────────────────
+test('plugins runner exposes the machine command list', () => {
+  const out = Plugins.query();
+  assert.ok(out.length >= 4);
+  for (const r of out) assert.equal(r.actions[0].type, 'command');
+  const ids = out.map(r => r.id);
+  assert.equal(new Set(ids).size, ids.length);             // ids unique
+  const invert = out.find(r => r.id === 'plugin:invert-window');
+  assert.equal(invert.actions[0].value, 'omarchy-toggle-invert window');
+  assert.equal(invert.category, 'Commands');
+});

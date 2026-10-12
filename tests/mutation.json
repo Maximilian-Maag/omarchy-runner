@@ -20,12 +20,17 @@
     { "path": "lib/runners/windows.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
     { "path": "lib/runners/sessions.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
     { "path": "lib/runners/places.js",       "lang": "javascript", "tests": ["node", "--test", "tests/js/runners.test.js"] },
+    { "path": "lib/runners/files.js",        "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
+    { "path": "lib/runners/bookmarks.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
+    { "path": "lib/runners/plugins.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
+    { "path": "lib/sources/fd.js",           "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
+    { "path": "lib/sources/qutebrowser.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
     { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
     { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] }
   ],
   "exempt": [
     { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },
     { "path": "install.sh", "reason": "installer plumbing (copy + keybinding + optional enable); exercised by the shell and e2e kinds." },
-    { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/desktop.js parser; exercised by the integration and e2e kinds." }
+    { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/* parsers; exercised by the integration and e2e kinds." }
   ]
 }

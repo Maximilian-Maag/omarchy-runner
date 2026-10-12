@@ -39,6 +39,8 @@ class ContextPipeline(unittest.TestCase):
         env = dict(os.environ)
         env.update({
             "HOME": str(self.home),
+            "XDG_CONFIG_HOME": str(pathlib.Path(self.tmp.name) / "config"),
+            "XDG_DATA_HOME": str(pathlib.Path(self.tmp.name) / "data"),
             "OMARCHY_RUNNER_APPS_DIRS": str(self.apps),
             "OMARCHY_RUNNER_WINDOWS_JSON": json.dumps(
                 [{"title": "Editor", "class": "kitty", "address": "0x1"}]),

@@ -55,12 +55,14 @@ test('parseContext keeps valid rows and drops malformed ones', () => {
     desktopEntries: [{ name: 'A', exec: 'a' }, { name: 'B' }],
     windows: [{ title: 'W' }, {}],
     places: [{ path: '/x' }],
+    bookmarks: [{ url: 'https://b/' }, { title: 'no url' }],
     searchengines: { g: 'u' },
     home: '/h'
   }));
   assert.equal(ctx.desktopEntries.length, 1);
   assert.equal(ctx.windows.length, 1);
   assert.equal(ctx.places.length, 1);
+  assert.equal(ctx.bookmarks.length, 1);        // the url-less row is dropped
   assert.equal(ctx.searchengines.g, 'u');
   assert.equal(ctx.home, '/h');
 });
@@ -71,6 +73,7 @@ test('parseContext is empty-but-valid on bad input', () => {
     assert.deepEqual(ctx.desktopEntries, []);
     assert.deepEqual(ctx.windows, []);
     assert.deepEqual(ctx.places, []);
+    assert.deepEqual(ctx.bookmarks, []);
     assert.deepEqual(ctx.searchengines, {});
     assert.equal(ctx.home, '');
   }

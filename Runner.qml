@@ -14,12 +14,16 @@ import "lib/query.js" as Query
 import "lib/fuzzy.js" as Fuzzy
 import "lib/engine.js" as Engine
 import "lib/sources/context.js" as Ctx
+import "lib/sources/fd.js" as Fd
 import "lib/runners/applications.js" as Apps
 import "lib/runners/calculator.js" as Calc
 import "lib/runners/web.js" as Web
 import "lib/runners/windows.js" as Windows
 import "lib/runners/sessions.js" as Sessions
 import "lib/runners/places.js" as Places
+import "lib/runners/files.js" as Files
+import "lib/runners/bookmarks.js" as Bookmarks
+import "lib/runners/plugins.js" as Commands
 
 Item {
   id: root
@@ -33,7 +37,8 @@ Item {
   property string filterText: ""
   property int selectedIndex: 0
   property var rows: []
-  property var context: ({ desktopEntries: [], windows: [], places: [], searchengines: {}, home: "" })
+  property var context: ({ desktopEntries: [], windows: [], places: [], bookmarks: [], searchengines: {}, home: "" })
+  property var fileHits: []
 
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
@@ -58,8 +63,10 @@ Item {
     if (payload.initialQuery) filterText = String(payload.initialQuery)
     else filterText = ""
     selectedIndex = 0
+    fileHits = []
     opened = true
     reloadContext()
+    scheduleFileSearch()
     rebuild()
     field.forceActiveFocus()
   }
@@ -77,14 +84,32 @@ Item {
   }
 
   function rebuild() {
+    var ctx = context
+    ctx.fileHits = fileHits
     rows = Engine.run({
       query: Query.parse(filterText),
       fuzzy: Fuzzy,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places],
-      ctx: context,
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands],
+      ctx: ctx,
       max: 40
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
+  }
+
+  // Files come from fd asynchronously: debounce, then let the result rebuild the
+  // list. A short/empty query never touches the disk.
+  function scheduleFileSearch() {
+    fileSearchTimer.restart()
+  }
+
+  function runFileSearch() {
+    var args = Fd.buildArgs(filterText, context.home, 50)
+    if (args === null) {
+      if (fileHits.length > 0) { fileHits = []; rebuild() }
+      return
+    }
+    fdProc.command = args
+    fdProc.running = true
   }
 
   function move(delta) {
@@ -115,6 +140,24 @@ Item {
       waitForEnd: true
       onStreamFinished: {
         root.context = Ctx.parseContext(text)
+        root.rebuild()
+      }
+    }
+  }
+
+  Timer {
+    id: fileSearchTimer
+    interval: 250
+    onTriggered: root.runFileSearch()
+  }
+
+  Process {
+    id: fdProc
+    command: []
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.fileHits = Fd.parseOutput(text)
         root.rebuild()
       }
     }
@@ -158,7 +201,12 @@ Item {
           placeholderText: "Runner — type to search, '>' for a command…"
           foreground: root.foreground
           accent: root.accent
-          onTextChanged: { root.filterText = text; root.selectedIndex = 0; root.rebuild() }
+          onTextChanged: {
+            root.filterText = text
+            root.selectedIndex = 0
+            root.rebuild()
+            root.scheduleFileSearch()
+          }
           Keys.onPressed: function(event) {
             if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
             else if (event.key === Qt.Key_Up) { root.move(-1); event.accepted = true }
