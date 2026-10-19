@@ -17,6 +17,7 @@
     "features": [
       "ALT+SPACE opens a centered launcher that reuses the Omarchy menu's own components (qs.Ui) so it follows the applied theme",
       "Applications, calculator (qalc with a built-in fallback), web search keywords, files (fd, $HOME), bookmarks, places, windows, sessions",
+      "Power: lock / log out / suspend / hibernate / reboot / shut down, plus 'brightness 40' or 'brightness up|down' via brightnessctl",
       "The machine's own plugin commands (invert, PDF night, passkey broker, clipboard, emoji) and a tips row as rows",
       "Frecency: the empty-query screen shows the applications you actually use, and frequent picks rank higher",
       "'>' runs a shell command and '=' calculates; '?' shows the syntax help",

@@ -93,14 +93,42 @@ test('windows expose a focus action carrying the address', () => {
 });
 
 // ── sessions ────────────────────────────────────────────────────────────
-test('sessions list the Omarchy commands and double as the default screen', () => {
+test('sessions list the Omarchy power commands and double as the default screen', () => {
   const out = Sessions.query();
-  assert.equal(out.length, 5);
+  assert.equal(out.length, 6);
   const titles = out.map(s => s.title);
-  assert.deepEqual(titles, ['Lock', 'Log out', 'Suspend', 'Reboot', 'Shut down']);
+  assert.deepEqual(titles, ['Lock', 'Log out', 'Suspend', 'Hibernate', 'Reboot', 'Shut down']);
   for (const s of out) assert.equal(s.actions[0].type, 'command');
-  assert.equal(Sessions.defaults().length, 5);
+  assert.equal(Sessions.defaults().length, 6);
   assert.match(Sessions.query()[0].actions[0].value, /^omarchy-/);
+  assert.match(Sessions.defaults().find(s => s.id === 'session:suspend').matchText, /sleep/);
+});
+
+test('brightness parses a percentage and clamps it', () => {
+  const r = Sessions.brightness('brightness 40')[0];
+  assert.equal(r.id, 'brightness:set:40');
+  assert.equal(r.actions[0].value, 'brightnessctl set 40%');
+  assert.equal(Sessions.brightness('brightness 0')[0].actions[0].value, 'brightnessctl set 1%');
+  assert.equal(Sessions.brightness('brightness 999')[0].actions[0].value, 'brightnessctl set 100%');
+  assert.equal(Sessions.brightness('screen brightness 30')[0].actions[0].value, 'brightnessctl set 30%');
+  assert.equal(Sessions.brightness('display brightness 30%')[0].actions[0].value, 'brightnessctl set 30%');
+});
+
+test('brightness up/down step the level', () => {
+  assert.equal(Sessions.brightness('brightness up')[0].actions[0].value, 'brightnessctl set +10%');
+  assert.equal(Sessions.brightness('brightness down')[0].actions[0].value, 'brightnessctl set 10%-');
+});
+
+test('brightness ignores anything that is not a brightness phrase', () => {
+  assert.deepEqual(Sessions.brightness('brightness'), []);
+  assert.deepEqual(Sessions.brightness('foo 40'), []);
+  assert.deepEqual(Sessions.brightness(''), []);
+  assert.deepEqual(Sessions.brightness(undefined), []);
+});
+
+test('a brightness query surfaces the brightness row alongside the sessions', () => {
+  const ids = Sessions.query('brightness 40').map(s => s.id);
+  assert.ok(ids.includes('brightness:set:40'));
 });
 
 // ── places ──────────────────────────────────────────────────────────────

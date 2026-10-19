@@ -15,6 +15,8 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
 - **Keyboard parity.** Tab / Shift+Tab and Ctrl+J / Ctrl+K move between results (as in KRunner);
   Left / Right cycle the selected row's actions.
 - **Web search** accepts the KRunner `keyword:query` form (`g:KDE`) as well as `g KDE`.
+- **Power.** Hibernate joins the session list, and `brightness 40` / `brightness up|down` sets or
+  steps the screen brightness via `brightnessctl` (`lib/runners/sessions.js`).
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.
