@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+'use strict';
+// omarchy-runner-spell <word> — print a JSON array of spelling suggestions.
+//
+// Runs hunspell in pipe mode ("-a"), feeding the word on stdin (no shell, so the
+// word can never be interpreted). The launcher calls this detached from
+// lib/sources/spell.js's buildArgs and turns the result into rows.
+//
+// Overridable for tests:
+//   OMARCHY_RUNNER_HUNSPELL   the hunspell binary (default "hunspell")
+//   OMARCHY_RUNNER_HUNSPELL_ARGS  extra argv for hunspell (JSON array)
+
+const { execFileSync } = require('child_process');
+
+const word = process.argv[2];
+if (!word) {
+  process.stdout.write('[]');
+  process.exit(0);
+}
+
+const bin = process.env.OMARCHY_RUNNER_HUNSPELL || 'hunspell';
+let extra = [];
+if (process.env.OMARCHY_RUNNER_HUNSPELL_ARGS) {
+  try {
+    const a = JSON.parse(process.env.OMARCHY_RUNNER_HUNSPELL_ARGS);
+    if (Array.isArray(a)) extra = a;
+  } catch (e) { /* ignore a bad override */ }
+}
+
+let output = '';
+try {
+  output = execFileSync(bin, ['-a'].concat(extra), {
+    input: word + '\n', encoding: 'utf8', timeout: 3000
+  });
+} catch (e) {
+  output = '';
+}
+
+const suggestions = [];
+for (const line of output.split('\n')) {
+  // "& word N offset: a, b, c" carries suggestions; "# word N" carries none.
+  if (line.charAt(0) !== '&') continue;
+  const idx = line.indexOf(':');
+  if (idx === -1) continue;
+  for (const part of line.slice(idx + 1).split(',')) {
+    const s = part.trim();
+    if (s) suggestions.push(s);
+  }
+}
+
+process.stdout.write(JSON.stringify(suggestions.slice(0, 10)));

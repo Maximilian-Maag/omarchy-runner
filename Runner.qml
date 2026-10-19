@@ -18,6 +18,7 @@ import "lib/engine.js" as Engine
 import "lib/sources/context.js" as Ctx
 import "lib/sources/desktop.js" as Desktop
 import "lib/sources/fd.js" as Fd
+import "lib/sources/spell.js" as SpellSrc
 import "lib/runners/applications.js" as Apps
 import "lib/runners/calculator.js" as Calc
 import "lib/runners/web.js" as Web
@@ -28,6 +29,10 @@ import "lib/runners/files.js" as Files
 import "lib/runners/bookmarks.js" as Bookmarks
 import "lib/runners/plugins.js" as Commands
 import "lib/runners/help.js" as Help
+import "lib/runners/datetime.js" as DateTime
+import "lib/runners/unicode.js" as Unicode
+import "lib/runners/env.js" as Env
+import "lib/runners/spell.js" as Spell
 
 Item {
   id: root
@@ -51,6 +56,10 @@ Item {
   property int pendingFileToken: 0
   property string pendingFileQuery: ""
   property var fileCache: ({})
+  // Spell suggestions are async too, from bin/omarchy-runner-spell (hunspell).
+  property var spellHits: []
+  property int spellToken: 0
+  property int pendingSpellToken: 0
 
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
@@ -80,6 +89,7 @@ Item {
     opened = true
     reloadContext()
     scheduleFileSearch()
+    scheduleSpellSearch()
     rebuild()
     field.forceActiveFocus()
   }
@@ -96,12 +106,13 @@ Item {
     contextProc.running = true
   }
 
-  // A shallow copy with fileHits folded in, so the bound `context` property is
-  // never mutated in place.
-  function contextWithFiles(hits) {
+  // A shallow copy with the async hits (files, spell) folded in, so the bound
+  // `context` property is never mutated in place.
+  function contextWithAsync(fileHits, spellHits) {
     var o = ({})
     for (var k in context) o[k] = context[k]
-    o.fileHits = hits
+    o.fileHits = fileHits
+    o.spellHits = spellHits
     return o
   }
 
@@ -112,8 +123,8 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help],
-      ctx: contextWithFiles(fileHits),
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell],
+      ctx: contextWithAsync(fileHits, spellHits),
       max: 40
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
@@ -147,6 +158,28 @@ Item {
     pendingFileQuery = filterText
     fdProc.command = args
     fdProc.running = true
+  }
+
+  // Spelling suggestions: only for a "spell <word>" query, debounced, and with a
+  // token so a stale result cannot overwrite a newer one.
+  function scheduleSpellSearch() {
+    if (!SpellSrc.shouldSearch(Query.parse(filterText))) {
+      if (spellHits.length > 0) { spellHits = []; rebuild() }
+      return
+    }
+    spellSearchTimer.restart()
+  }
+
+  function runSpellSearch() {
+    var args = SpellSrc.buildArgs(SpellSrc.word(filterText), root.pluginDir)
+    if (args === null) {
+      if (spellHits.length > 0) { spellHits = []; rebuild() }
+      return
+    }
+    spellToken = spellToken + 1
+    pendingSpellToken = spellToken
+    spellProc.command = args
+    spellProc.running = true
   }
 
   function move(delta) {
@@ -222,6 +255,25 @@ Item {
     }
   }
 
+  Timer {
+    id: spellSearchTimer
+    interval: 150
+    onTriggered: root.runSpellSearch()
+  }
+
+  Process {
+    id: spellProc
+    command: []
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (!SpellSrc.accepts(root.pendingSpellToken, root.spellToken)) return
+        root.spellHits = SpellSrc.parseOutput(text)
+        root.rebuild()
+      }
+    }
+  }
+
   PanelWindow {
     id: panel
     visible: root.opened
@@ -266,6 +318,7 @@ Item {
             root.actionIndex = 0
             root.rebuild()
             root.scheduleFileSearch()
+            root.scheduleSpellSearch()
           }
           Keys.onPressed: function(event) {
             var ctrl = (event.modifiers & Qt.ControlModifier) !== 0

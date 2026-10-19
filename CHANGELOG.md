@@ -17,6 +17,10 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
 - **Web search** accepts the KRunner `keyword:query` form (`g:KDE`) as well as `g KDE`.
 - **Power.** Hibernate joins the session list, and `brightness 40` / `brightness up|down` sets or
   steps the screen brightness via `brightnessctl` (`lib/runners/sessions.js`).
+- **Time, text & environment.** New runners: `date` / `time` / `time UTC` (`datetime.js`), unicode
+  `#03b2` → β (`unicode.js`), `spell <word>` suggestions via hunspell (`sources/spell.js`,
+  `runners/spell.js`, `bin/omarchy-runner-spell`), and `=HOME` environment lookup (`env.js`). The
+  context CLI now carries `env`.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

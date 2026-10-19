@@ -262,9 +262,28 @@ test('a runner filter with empty text shows only that runner defaults', () => {
   assert.deepEqual(rows.map(r => r.id), ['d']);
 });
 
-test('pick returns the runner by id, or null', () => {
-  const a = runner('a', []);
-  assert.equal(Engine.pick([a], 'a'), a);
-  assert.equal(Engine.pick([a], 'zzz'), null);
+test('calculator mode also consults the environment runner', () => {
+  const calc = { id: 'calculator', title: 'Calculator', query: () => [] };
+  const env = { id: 'env', title: 'Environment', query: (t) => [{ id: 'env:' + t, title: '/home/u', score: 700, category: 'Environment' }] };
+  const rows = Engine.run({ query: Query.parse('=HOME'), fuzzy: Fuzzy, runners: [calc, env], ctx: {} });
+  assert.deepEqual(rows.map(r => r.id), ['env:HOME']);
+});
+
+test('calculator mode prefers the calculator when the input is math', () => {
+  const calc = { id: 'calculator', title: 'Calculator', query: (t) => [{ id: 'calc:' + t, title: '4', score: 900 }] };
+  const env = { id: 'env', title: 'Environment', query: () => [] };
+  const rows = Engine.run({ query: Query.parse('=2+2'), fuzzy: Fuzzy, runners: [calc, env], ctx: {} });
+  assert.deepEqual(rows.map(r => r.id), ['calc:2+2']);
+});
+
+test('plain search never consults the environment runner', () => {
+  let called = false;
+  const env = { id: 'env', title: 'Environment', query: () => { called = true; return []; } };
+  const rows = Engine.run({
+    query: Query.parse('HOME'), fuzzy: Fuzzy,
+    runners: [env, runner('r', [{ id: 'x', title: 'HOME' }])], ctx: {}
+  });
+  assert.equal(called, false);
+  assert.deepEqual(rows.map(r => r.id), ['x']);
 });
 

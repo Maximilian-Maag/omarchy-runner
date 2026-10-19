@@ -33,12 +33,18 @@
     { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
     { "path": "lib/frecency.js",         "lang": "javascript", "tests": ["node", "--test", "tests/js/frecency.test.js"] },
     { "path": "lib/view.js",             "lang": "javascript", "tests": ["node", "--test", "tests/js/view.test.js"] },
-    { "path": "lib/runners/help.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/help.test.js"] }
+    { "path": "lib/runners/help.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/help.test.js"] },
+    { "path": "lib/runners/datetime.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/datetime.test.js"] },
+    { "path": "lib/runners/unicode.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/unicode.test.js"] },
+    { "path": "lib/runners/env.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/env.test.js"] },
+    { "path": "lib/runners/spell.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/spell.test.js"] },
+    { "path": "lib/sources/spell.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/spell.test.js"] }
   ],
   "exempt": [
     { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },
     { "path": "install.sh", "reason": "installer plumbing (copy + keybinding + optional enable); exercised by the shell and e2e kinds." },
     { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/* parsers; exercised by the integration and e2e kinds." },
-    { "path": "bin/omarchy-runner-record", "reason": "the frecency store's read/decay/write plumbing; the ranking it feeds (lib/frecency.js) is a mutation target, and the store's effect is pinned by the applications defaults tests." }
+    { "path": "bin/omarchy-runner-record", "reason": "the frecency store's read/decay/write plumbing; the ranking it feeds (lib/frecency.js) is a mutation target, and the store's effect is pinned by the applications defaults tests." },
+    { "path": "bin/omarchy-runner-spell", "reason": "runs hunspell and prints its suggestions as JSON; the surrounding decisions (lib/sources/spell.js) and the row mapping (lib/runners/spell.js) are mutation targets, and the helper is exercised by the shell/e2e kinds." }
   ]
 }

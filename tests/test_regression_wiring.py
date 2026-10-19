@@ -64,6 +64,20 @@ class Wiring(unittest.TestCase):
         names = re.findall(r"\b([A-Za-z][A-Za-z0-9]*)\b", match.group(1))
         self.assertEqual(len(names), len(set(names)))
 
+    def test_env_runner_is_reachable_through_calculator_mode(self):
+        # The parser consumes the "=" prefix, so the env runner must match the
+        # bare name and the engine must consult it in "=" mode. A regression here
+        # is invisible to the runner's own unit test.
+        script = (
+            "const Q=require('%s/lib/query.js'),E=require('%s/lib/engine.js'),"
+            "Env=require('%s/lib/runners/env.js');"
+            "const rows=E.run({query:Q.parse('=HOME'),fuzzy:{score:function(){return 0;}},"
+            "runners:[Env],ctx:{env:{HOME:'/home/u'}},max:5});"
+            "process.stdout.write(JSON.stringify(rows.map(function(r){return r.id;})));"
+        ) % (ROOT, ROOT, ROOT)
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), ["env:HOME"])
+
 
 if __name__ == "__main__":
     unittest.main()

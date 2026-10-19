@@ -29,13 +29,13 @@ test -f "$DEST/lib/runners/web.js"     && printf '  PASS lib/runners copied\n'  
 test -x "$DEST/bin/omarchy-runner-context" && printf '  PASS context CLI executable\n' || { echo "  FAIL context CLI"; fail=1; }
 test -x "$DEST/bin/omarchy-runner-record"  && printf '  PASS record CLI executable\n'  || { echo "  FAIL record CLI (frecency recorder missing from install)"; fail=1; }
 
-# Every bin/<name> the QML shells out to must be installed and executable —
-# so a new helper added to the repo cannot be silently dropped by install.sh.
+# Every bin/<name> the shipped sources shell out to must be installed and
+# executable — so a new helper added to the repo cannot be silently dropped.
 missing=0
-for name in $(grep -oE 'bin/[A-Za-z0-9._-]+' "$ROOT/Runner.qml" | sed 's#bin/##' | sort -u); do
-  if [ ! -x "$DEST/bin/$name" ]; then echo "  FAIL QML references bin/$name but it is missing/not executable"; missing=1; fi
+for name in $(grep -rhoE 'bin/[A-Za-z0-9._-]+' "$ROOT/Runner.qml" "$ROOT/lib" | sed 's#bin/##' | sort -u); do
+  if [ ! -x "$DEST/bin/$name" ]; then echo "  FAIL sources reference bin/$name but it is missing/not executable"; missing=1; fi
 done
-if [ "$missing" -eq 0 ]; then printf '  PASS every bin/ path referenced by Runner.qml is installed\n'; else fail=1; fi
+if [ "$missing" -eq 0 ]; then printf '  PASS every bin/ path referenced by the sources is installed\n'; else fail=1; fi
 
 if grep -q 'ALT + SPACE' "$BIND" && grep -q 'Maximilian-Maag.runner' "$BIND"; then
   printf '  PASS keybinding fragment\n'

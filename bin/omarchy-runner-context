@@ -10,6 +10,7 @@
 //   OMARCHY_RUNNER_WINDOWS_FILE   path to a hyprctl-clients JSON file
 //   OMARCHY_RUNNER_SEARCHENGINES  JSON object of { keyword: "url with {}" }
 //   OMARCHY_RUNNER_QUTE_DIR       the qutebrowser config dir (for bookmarks)
+//   OMARCHY_RUNNER_ENV_JSON       inline env object (for the "=VAR" runner)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -137,6 +138,17 @@ function usage() {
   return o;
 }
 
+// The environment, for the "=VAR" runner. Overridable for tests.
+function envMap() {
+  if (process.env.OMARCHY_RUNNER_ENV_JSON) {
+    try {
+      const o = JSON.parse(process.env.OMARCHY_RUNNER_ENV_JSON);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) { /* fall through */ }
+  }
+  return Object.assign({}, process.env);
+}
+
 process.stdout.write(JSON.stringify({
   desktopEntries: desktopEntries(),
   windows: windows(),
@@ -144,5 +156,6 @@ process.stdout.write(JSON.stringify({
   bookmarks: bookmarks(),
   searchengines: searchengines(),
   usage: usage(),
+  env: envMap(),
   home: home()
 }));
