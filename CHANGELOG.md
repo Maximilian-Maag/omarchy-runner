@@ -21,6 +21,9 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
   `#03b2` → β (`unicode.js`), `spell <word>` suggestions via hunspell (`sources/spell.js`,
   `runners/spell.js`, `bin/omarchy-runner-spell`), and `=HOME` environment lookup (`env.js`). The
   context CLI now carries `env`.
+- **Media.** Play/pause, next/previous track and volume up/down/mute, driven by Omarchy's own
+  `omarchy-shell media` and `omarchy-audio-output-volume` (which raises the OSD) rather than
+  playerctl, which is absent (`lib/runners/media.js`).
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

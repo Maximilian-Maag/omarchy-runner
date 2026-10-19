@@ -33,6 +33,7 @@ import "lib/runners/datetime.js" as DateTime
 import "lib/runners/unicode.js" as Unicode
 import "lib/runners/env.js" as Env
 import "lib/runners/spell.js" as Spell
+import "lib/runners/media.js" as Media
 
 Item {
   id: root
@@ -123,7 +124,7 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell],
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media],
       ctx: contextWithAsync(fileHits, spellHits),
       max: 40
     })
