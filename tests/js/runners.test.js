@@ -59,6 +59,29 @@ test('looksLikeUrl / normalizeUrl', () => {
   assert.equal(Web.normalizeUrl('http://y'), 'http://y');
 });
 
+test('web also accepts the KRunner "keyword:query" form', () => {
+  const ctx = { searchengines: { g: 'https://google.com/search?q={}' } };
+  const out = Web.query('g:KDE plasma', ctx);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].title, 'KDE plasma');
+  assert.equal(out[0].actions[0].value, 'https://google.com/search?q=KDE%20plasma');
+});
+
+test('splitKeyword handles both the space and the colon form', () => {
+  assert.deepEqual(Web.splitKeyword('g:KDE'), { keyword: 'g', rest: 'KDE' });
+  assert.deepEqual(Web.splitKeyword('g KDE'), { keyword: 'g', rest: 'KDE' });
+  assert.deepEqual(Web.splitKeyword('plain'), { keyword: 'plain', rest: '' });
+  assert.deepEqual(Web.splitKeyword('  '), { keyword: '', rest: '' });
+});
+
+test('a URL scheme is not mistaken for a search keyword', () => {
+  const ctx = { searchengines: { g: 'https://g/?q={}' } };
+  const out = Web.query('https://x.org/a', ctx);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].actions[0].value, 'https://x.org/a');   // the URL row, not a search
+});
+
+
 // ── windows ─────────────────────────────────────────────────────────────
 test('windows expose a focus action carrying the address', () => {
   const ctx = { windows: [{ title: 'Editor', class: 'kitty', address: '0x1' }, { class: 'x' }] };

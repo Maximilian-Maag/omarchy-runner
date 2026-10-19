@@ -150,8 +150,7 @@ Item {
   }
 
   function move(delta) {
-    if (rows.length === 0) return
-    selectedIndex = Math.max(0, Math.min(rows.length - 1, selectedIndex + delta))
+    selectedIndex = View.clampIndex(selectedIndex, rows.length, delta)
     actionIndex = 0
   }
 
@@ -160,8 +159,8 @@ Item {
     return (r && r.actions) ? r.actions.length : 0
   }
 
-  function cycleAction() {
-    actionIndex = View.cycleIndex(actionIndex, rowActionCount())
+  function cycleAction(delta) {
+    actionIndex = View.stepIndex(actionIndex, rowActionCount(), delta)
   }
 
   function recordUsage(id) {
@@ -269,12 +268,18 @@ Item {
             root.scheduleFileSearch()
           }
           Keys.onPressed: function(event) {
+            var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+            var shift = (event.modifiers & Qt.ShiftModifier) !== 0
             if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
-            else if (event.key === Qt.Key_Up) { root.move(-1); event.accepted = true }
-            else if (event.key === Qt.Key_Down) { root.move(1); event.accepted = true }
+            else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_K)) { root.move(-1); event.accepted = true }
+            else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_J)) { root.move(1); event.accepted = true }
             else if (event.key === Qt.Key_PageUp) { root.move(-6); event.accepted = true }
             else if (event.key === Qt.Key_PageDown) { root.move(6); event.accepted = true }
-            else if (event.key === Qt.Key_Tab) { root.cycleAction(); event.accepted = true }
+            // Tab / Shift+Tab (and Ctrl+J/K) move between results, as in KRunner.
+            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { root.move(shift || event.key === Qt.Key_Backtab ? -1 : 1); event.accepted = true }
+            // Left / Right cycle the selected row's actions.
+            else if (event.key === Qt.Key_Left) { root.cycleAction(-1); event.accepted = true }
+            else if (event.key === Qt.Key_Right) { root.cycleAction(1); event.accepted = true }
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
               root.activate(root.rows[root.selectedIndex]); event.accepted = true
             }
@@ -342,7 +347,7 @@ Item {
                   var base = modelData.category + (modelData.subtitle ? "  ·  " + modelData.subtitle : "")
                   if (index === root.selectedIndex && modelData.actions && modelData.actions.length > 1) {
                     var a = modelData.actions[Math.min(root.actionIndex, modelData.actions.length - 1)]
-                    return base + "    [Tab] " + a.title
+                    return base + "    [←/→] " + a.title
                   }
                   return base
                 }

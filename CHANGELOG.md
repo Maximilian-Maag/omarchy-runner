@@ -3,6 +3,22 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.4.0] — KRunner drop-in parity
+
+Working towards a drop-in replacement for KRunner: cover its functionality, adapt only the
+look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
+
+### Added
+- **Query & UX spine.** A runner filter — `app:`, `win:`, `file:`, `web:`, `place:`, `session:`,
+  `bookmark:`, `plugin:`, `help:` (and aliases) — restricts a search to one source (`lib/query.js`,
+  `lib/engine.js`). `?` now lists the full syntax catalogue, not just the tips.
+- **Keyboard parity.** Tab / Shift+Tab and Ctrl+J / Ctrl+K move between results (as in KRunner);
+  Left / Right cycle the selected row's actions.
+- **Web search** accepts the KRunner `keyword:query` form (`g:KDE`) as well as `g KDE`.
+
+### Changed
+- **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.
+
 ## [0.3.1]
 
 ### Fixed

@@ -228,3 +228,43 @@ test('a zero-score candidate is dropped even when it exactly matches the query',
   });
   assert.deepEqual(rows, []);
 });
+
+test('calculator mode runs only the calculator runner, on the expression', () => {
+  const calc = { id: 'calculator', title: 'Calculator', query: (t) => [{ id: 'calc:' + t, title: '4', score: 900 }] };
+  const other = runner('applications', [{ id: 'a', title: '= 2+2' }]);
+  const rows = Engine.run({ query: Query.parse('= 2+2'), fuzzy: Fuzzy, runners: [calc, other], ctx: {} });
+  assert.deepEqual(rows.map(r => r.id), ['calc:2+2']);
+  assert.equal(rows[0].category, 'Calculator');
+});
+
+test('calculator mode with no expression yields nothing', () => {
+  const calc = { id: 'calculator', title: 'Calculator', query: () => [{ id: 'c', title: '1' }] };
+  assert.deepEqual(Engine.run({ query: Query.parse('='), fuzzy: Fuzzy, runners: [calc], ctx: {} }), []);
+});
+
+test('calculator mode with no calculator runner yields nothing', () => {
+  assert.deepEqual(Engine.run({ query: Query.parse('= 1+1'), fuzzy: Fuzzy, runners: [runner('applications', [])], ctx: {} }), []);
+});
+
+test('a runner filter restricts the run to one runner id', () => {
+  const rows = Engine.run({
+    query: Query.parse('app:ab'), fuzzy: Fuzzy,
+    runners: [runner('applications', [{ id: 'a', title: 'abc' }]),
+              runner('windows', [{ id: 'w', title: 'abc' }])], ctx: {}
+  });
+  assert.deepEqual(rows.map(r => r.id), ['a']);
+});
+
+test('a runner filter with empty text shows only that runner defaults', () => {
+  const apps = { id: 'applications', title: 'Applications', query: () => [], defaults: () => [{ id: 'd', title: 'Default app' }] };
+  const wins = { id: 'windows', title: 'Windows', query: () => [], defaults: () => [{ id: 'w', title: 'A window' }] };
+  const rows = Engine.run({ query: Query.parse('app:'), fuzzy: Fuzzy, runners: [apps, wins], ctx: {} });
+  assert.deepEqual(rows.map(r => r.id), ['d']);
+});
+
+test('pick returns the runner by id, or null', () => {
+  const a = runner('a', []);
+  assert.equal(Engine.pick([a], 'a'), a);
+  assert.equal(Engine.pick([a], 'zzz'), null);
+});
+
