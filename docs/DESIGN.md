@@ -106,8 +106,10 @@ view re-renders on results, so typing never blocks.
 - Currency conversion (network), environment variables, recent documents,
   dictionary, media control, clipboard history.
 
-**Out of scope (no analogue worth building):** KDE Connect, Plasma
-Activities, Konsole profiles, KCM settings modules, Baloo indexing.
+**Drop-in target:** the goal is full KRunner parity — see
+[`KRUNNER-PARITY.md`](KRUNNER-PARITY.md) for the feature-by-feature matrix and the verified
+batches. The list below is superseded: KDE-proprietary items are dropped only where Omarchy has
+no analogue at all, and each such item is named there
 
 ## 4. Why logic-in-JS
 
