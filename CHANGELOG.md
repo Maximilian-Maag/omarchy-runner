@@ -27,6 +27,10 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
 - **Workspaces & sessions.** `lib/runners/workspaces.js` switches Hyprland workspaces (including
   next/previous) using this compositor's Lua dispatch; `lib/runners/tmux.js` attaches to a tmux
   session or starts a new terminal session. The context CLI now carries `workspaces` and `tmux`.
+- **Integrations.** Contacts (`runners/contacts.js`), browser history (`runners/history.js`,
+  qutebrowser's History table via sqlite3), recent documents (`runners/recent.js`,
+  recently-used.xbel) and upcoming calendar events (`runners/calendar.js`, via `omarchy-calendar
+  list`), with parsers in `lib/sources/{vcard,xbel,calendar}.js`.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

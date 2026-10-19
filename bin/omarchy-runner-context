@@ -13,6 +13,10 @@
 //   OMARCHY_RUNNER_ENV_JSON       inline env object (for the "=VAR" runner)
 //   OMARCHY_RUNNER_WORKSPACES_JSON/FILE  hyprctl workspaces JSON (wins)
 //   OMARCHY_RUNNER_TMUX_JSON      tmux sessions as "name\twindows\tattached" lines
+//   OMARCHY_RUNNER_CONTACTS_DIR   the omarchy-contacts vdir (for contacts)
+//   OMARCHY_RUNNER_HISTORY_FILE   qutebrowser history.sqlite (for history)
+//   OMARCHY_RUNNER_RECENT_FILE    recently-used.xbel (for recent docs)
+//   OMARCHY_RUNNER_CALENDAR_TEXT  inline "omarchy-calendar list" output (for events)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -24,6 +28,9 @@ const os = require('os');
 const { execFileSync } = require('child_process');
 const Desktop = require(path.join(__dirname, '..', 'lib', 'sources', 'desktop.js'));
 const Qute = require(path.join(__dirname, '..', 'lib', 'sources', 'qutebrowser.js'));
+const Vcard = require(path.join(__dirname, '..', 'lib', 'sources', 'vcard.js'));
+const Xbel = require(path.join(__dirname, '..', 'lib', 'sources', 'xbel.js'));
+const Cal = require(path.join(__dirname, '..', 'lib', 'sources', 'calendar.js'));
 
 function home() {
   return process.env.HOME || os.homedir();
@@ -151,6 +158,56 @@ function tmuxSessions() {
   return out;
 }
 
+// Contacts from the omarchy-contacts vdir (walked for .vcf files).
+function contacts() {
+  const dir = process.env.OMARCHY_RUNNER_CONTACTS_DIR ||
+    path.join(process.env.XDG_DATA_HOME || path.join(home(), '.local', 'share'), 'omarchy-contacts');
+  const out = [];
+  const walk = (d) => {
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+    for (const ent of entries) {
+      const p = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (ent.name.endsWith('.vcf')) out.push(...Vcard.parseVcards(readText(p)));
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+// qutebrowser history (most recent first).
+function history() {
+  const p = process.env.OMARCHY_RUNNER_HISTORY_FILE ||
+    path.join(process.env.XDG_DATA_HOME || path.join(home(), '.local', 'share'), 'qutebrowser', 'history.sqlite');
+  let raw = '';
+  try {
+    raw = execFileSync('sqlite3', ['-json', p,
+      'select url,title,atime from History order by atime desc limit 300'],
+      { encoding: 'utf8', timeout: 3000 });
+  } catch (e) { raw = ''; }
+  return Qute.parseHistory(raw);
+}
+
+// Recently-used documents.
+function recent() {
+  const p = process.env.OMARCHY_RUNNER_RECENT_FILE ||
+    path.join(process.env.XDG_DATA_HOME || path.join(home(), '.local', 'share'), 'recently-used.xbel');
+  return Xbel.parseXbel(readText(p));
+}
+
+// Upcoming calendar events via the omarchy-calendar CLI.
+function calendarEvents() {
+  if (process.env.OMARCHY_RUNNER_CALENDAR_TEXT != null) {
+    return Cal.parseEvents(process.env.OMARCHY_RUNNER_CALENDAR_TEXT);
+  }
+  let raw = '';
+  try {
+    raw = execFileSync('omarchy-calendar', ['list', '--days', '14'], { encoding: 'utf8', timeout: 3000 });
+  } catch (e) { raw = ''; }
+  return Cal.parseEvents(raw);
+}
+
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
@@ -199,6 +256,10 @@ process.stdout.write(JSON.stringify({
   bookmarks: bookmarks(),
   workspaces: workspaces(),
   tmux: tmuxSessions(),
+  contacts: contacts(),
+  history: history(),
+  recent: recent(),
+  events: calendarEvents(),
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),

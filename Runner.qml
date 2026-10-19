@@ -36,6 +36,10 @@ import "lib/runners/spell.js" as Spell
 import "lib/runners/media.js" as Media
 import "lib/runners/workspaces.js" as Workspaces
 import "lib/runners/tmux.js" as Tmux
+import "lib/runners/contacts.js" as Contacts
+import "lib/runners/history.js" as History
+import "lib/runners/recent.js" as Recent
+import "lib/runners/calendar.js" as Calendar
 
 Item {
   id: root
@@ -126,7 +130,7 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux],
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar],
       ctx: contextWithAsync(fileHits, spellHits),
       max: 40
     })

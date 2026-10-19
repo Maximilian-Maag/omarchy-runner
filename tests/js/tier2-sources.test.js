@@ -144,3 +144,19 @@ test('plugins runner also fronts the first-party overlays', () => {
   assert.ok(ids.includes('plugin:clipboard'));
   assert.ok(ids.includes('plugin:emojis'));
 });
+
+// ── qutebrowser history (sqlite3 -json output) ──────────────────────────
+test('parseHistory reads url/title rows and drops blanks and duplicates', () => {
+  const json = JSON.stringify([
+    { url: 'https://a.example/', title: 'A', atime: 3 },
+    { url: 'https://a.example/', title: 'A again', atime: 2 },
+    { url: '', title: 'blank', atime: 1 }
+  ]);
+  assert.deepEqual(Qute.parseHistory(json), [{ url: 'https://a.example/', title: 'A' }]);
+});
+
+test('parseHistory tolerates bad input', () => {
+  assert.deepEqual(Qute.parseHistory('not json'), []);
+  assert.deepEqual(Qute.parseHistory('{"a":1}'), []);
+  assert.deepEqual(Qute.parseHistory(null), []);
+});
