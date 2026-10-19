@@ -24,6 +24,9 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
 - **Media.** Play/pause, next/previous track and volume up/down/mute, driven by Omarchy's own
   `omarchy-shell media` and `omarchy-audio-output-volume` (which raises the OSD) rather than
   playerctl, which is absent (`lib/runners/media.js`).
+- **Workspaces & sessions.** `lib/runners/workspaces.js` switches Hyprland workspaces (including
+  next/previous) using this compositor's Lua dispatch; `lib/runners/tmux.js` attaches to a tmux
+  session or starts a new terminal session. The context CLI now carries `workspaces` and `tmux`.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

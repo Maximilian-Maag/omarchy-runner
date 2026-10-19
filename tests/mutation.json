@@ -39,7 +39,9 @@
     { "path": "lib/runners/env.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/env.test.js"] },
     { "path": "lib/runners/spell.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/spell.test.js"] },
     { "path": "lib/sources/spell.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/spell.test.js"] },
-    { "path": "lib/runners/media.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/media.test.js"] }
+    { "path": "lib/runners/media.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/media.test.js"] },
+    { "path": "lib/runners/workspaces.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/workspaces.test.js"] },
+    { "path": "lib/runners/tmux.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/tmux.test.js"] }
   ],
   "exempt": [
     { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },

@@ -11,6 +11,8 @@
 //   OMARCHY_RUNNER_SEARCHENGINES  JSON object of { keyword: "url with {}" }
 //   OMARCHY_RUNNER_QUTE_DIR       the qutebrowser config dir (for bookmarks)
 //   OMARCHY_RUNNER_ENV_JSON       inline env object (for the "=VAR" runner)
+//   OMARCHY_RUNNER_WORKSPACES_JSON/FILE  hyprctl workspaces JSON (wins)
+//   OMARCHY_RUNNER_TMUX_JSON      tmux sessions as "name\twindows\tattached" lines
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -108,6 +110,47 @@ function bookmarks() {
   return marked.concat(quick);
 }
 
+// Hyprland workspaces, for switching. Overridable for tests.
+function workspaces() {
+  let raw = process.env.OMARCHY_RUNNER_WORKSPACES_JSON || '';
+  if (!raw && process.env.OMARCHY_RUNNER_WORKSPACES_FILE) {
+    raw = readText(process.env.OMARCHY_RUNNER_WORKSPACES_FILE);
+  }
+  if (!raw) {
+    try {
+      raw = execFileSync('hyprctl', ['workspaces', '-j'], { encoding: 'utf8', timeout: 2000 });
+    } catch (e) { raw = ''; }
+  }
+  let list;
+  try { list = JSON.parse(raw); } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  const out = [];
+  for (const w of list) {
+    if (!w || typeof w.id !== 'number') continue;
+    out.push({ id: w.id, name: String(w.name == null ? w.id : w.name) });
+  }
+  return out;
+}
+
+// tmux sessions (name, window count, attached). Empty when no server runs.
+function tmuxSessions() {
+  let raw = process.env.OMARCHY_RUNNER_TMUX_JSON || '';
+  if (!raw) {
+    try {
+      raw = execFileSync('tmux', ['list-sessions', '-F',
+        '#{session_name}\t#{session_windows}\t#{session_attached}'],
+        { encoding: 'utf8', timeout: 2000 });
+    } catch (e) { raw = ''; }
+  }
+  const out = [];
+  for (const line of String(raw).split('\n')) {
+    const cols = line.split('\t');
+    if (cols.length < 3 || !cols[0]) continue;
+    out.push({ name: cols[0], windows: Number(cols[1]) || 0, attached: cols[2] === '1' });
+  }
+  return out;
+}
+
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
@@ -154,6 +197,8 @@ process.stdout.write(JSON.stringify({
   windows: windows(),
   places: places(),
   bookmarks: bookmarks(),
+  workspaces: workspaces(),
+  tmux: tmuxSessions(),
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),
