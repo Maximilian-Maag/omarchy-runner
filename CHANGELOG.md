@@ -3,6 +3,17 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.3.1]
+
+### Fixed
+- **Frecency's recorder is actually installed.** `install.sh` copied only
+  `bin/omarchy-runner-context`, so on a fresh install the view's call to
+  `bin/omarchy-runner-record` (Runner.qml) pointed at a file that was never
+  copied and no activation was ever recorded. The installer now copies every
+  `bin/*` helper and restores the executable bit, and the install shell test
+  asserts every `bin/` path referenced by `Runner.qml` is present and executable
+  (a negative control fails against the 0.3.0 installer).
+
 ## [0.3.0]
 
 ### Added

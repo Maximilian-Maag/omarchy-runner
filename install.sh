@@ -32,8 +32,11 @@ cp "$PLUGIN_DIR/Runner.qml" "$DEST/Runner.qml"
 cp "$PLUGIN_DIR"/lib/*.js "$DEST/lib/"
 cp "$PLUGIN_DIR"/lib/runners/*.js "$DEST/lib/runners/"
 cp "$PLUGIN_DIR"/lib/sources/*.js "$DEST/lib/sources/"
-cp "$PLUGIN_DIR/bin/omarchy-runner-context" "$DEST/bin/omarchy-runner-context"
-chmod 755 "$DEST/bin/omarchy-runner-context"
+# Every CLI the QML shells out to lives under bin/ — copy them all, so adding a
+# new helper never silently breaks a runtime path (frecency's recorder was
+# dropped this way in 0.3.0). Executable bit restored explicitly.
+cp "$PLUGIN_DIR"/bin/* "$DEST/bin/"
+chmod 755 "$DEST"/bin/*
 echo "omarchy-runner: installed to $DEST"
 
 # 3. Keybinding: a self-contained fragment required from hyprland.lua, so the
