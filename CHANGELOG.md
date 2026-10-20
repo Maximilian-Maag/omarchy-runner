@@ -31,9 +31,16 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
   qutebrowser's History table via sqlite3), recent documents (`runners/recent.js`,
   recently-used.xbel) and upcoming calendar events (`runners/calendar.js`, via `omarchy-calendar
   list`), with parsers in `lib/sources/{vcard,xbel,calendar}.js`.
+- **System.** `runners/systemd.js` starts/stops/restarts user units (context carries `units`);
+  `runners/settings.js` surfaces Omarchy menu routes read live from omarchy-menu.jsonc
+  (`lib/sources/menu.js`); `runners/packages.js` turns `install <pkg>` into a gated
+  `omarchy pkg add` row.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.
+- **The surface is a single input line.** Like KRunner, the launcher opens as just the input line
+  and blends the result list in as you type — it grows downward, capped so it cannot run off the
+  screen; the old always-on empty-query list is gone.
 
 ## [0.3.1]
 

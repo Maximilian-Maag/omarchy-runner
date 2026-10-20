@@ -40,6 +40,9 @@ import "lib/runners/contacts.js" as Contacts
 import "lib/runners/history.js" as History
 import "lib/runners/recent.js" as Recent
 import "lib/runners/calendar.js" as Calendar
+import "lib/runners/settings.js" as Settings
+import "lib/runners/systemd.js" as Systemd
+import "lib/runners/packages.js" as Packages
 
 Item {
   id: root
@@ -68,6 +71,11 @@ Item {
   property int spellToken: 0
   property int pendingSpellToken: 0
 
+  // KRunner-style surface: a single input line until there is something to show,
+  // then the result list blends in.
+  readonly property bool querying: filterText !== ""
+  readonly property bool showResults: querying && rows.length > 0
+
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
     if (u.indexOf("file://") === 0) u = u.substring(7)
@@ -83,6 +91,8 @@ Item {
   property var borderSpec: Border.surfaceSpec("menu", "border", Color.menu.border, Math.max(1, Style.space(2)))
   readonly property int cornerRadius: Style.cornerRadius
   property int cardWidth: Math.min(Style.space(560), panel.width - Style.gapsOut * 2)
+  // The result list never grows past this, so the card cannot run off-screen.
+  readonly property int maxListHeight: Math.round(panel.height * 0.6)
   property int rowHeight: Math.max(Style.space(40), Style.font.title + Style.spacing.controlPaddingY * 2 + Style.space(6))
 
   function open(payloadJson) {
@@ -130,7 +140,7 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar],
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages],
       ctx: contextWithAsync(fileHits, spellHits),
       max: 40
     })
@@ -299,6 +309,7 @@ Item {
       id: card
       width: root.cardWidth
       height: column.implicitHeight + card.padding * 2
+      Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
       radius: root.cornerRadius
       anchors.horizontalCenter: parent.horizontalCenter
       y: Math.max(Style.gapsOut, Math.round((panel.height - height) / 2))
@@ -340,14 +351,33 @@ Item {
             // Left / Right cycle the selected row's actions.
             else if (event.key === Qt.Key_Left) { root.cycleAction(-1); event.accepted = true }
             else if (event.key === Qt.Key_Right) { root.cycleAction(1); event.accepted = true }
-            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.showResults) {
               root.activate(root.rows[root.selectedIndex]); event.accepted = true
             }
           }
         }
 
-        Repeater {
-          model: root.rows
+        // The result UI lives here and blends in once the user starts typing;
+        // on an empty query the surface is just the input line above.
+        Flickable {
+          id: resultsFlick
+          width: parent.width
+          height: root.querying ? Math.min(resultsColumn.implicitHeight, root.maxListHeight) : 0
+          contentHeight: resultsColumn.implicitHeight
+          clip: true
+          interactive: contentHeight > height
+          boundsBehavior: Flickable.StopAtBounds
+          visible: root.querying || opacity > 0
+          opacity: root.querying ? 1 : 0
+          Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+          Column {
+            id: resultsColumn
+            width: resultsFlick.width
+            spacing: Style.spacing.md
+
+            Repeater {
+              model: root.rows
           delegate: Rectangle {
             required property var modelData
             required property int index
@@ -419,15 +449,16 @@ Item {
           }
         }
 
-        Text {
-          width: parent.width
-          textFormat: Text.PlainText
-          text: root.rows.length === 0
-                ? (root.filterText === "" ? "Type to search…" : "No matches")
-                : root.rows.length + " result(s)"
-          color: Color.muted
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              visible: root.querying
+              text: root.rows.length === 0 ? "No matches" : root.rows.length + " result(s)"
+              color: Color.muted
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+          }
         }
       }
     }

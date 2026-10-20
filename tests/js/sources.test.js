@@ -103,3 +103,12 @@ test('parseContext carries the usage store, defaulting to empty', () => {
   assert.deepEqual(Context.parseContext(JSON.stringify({ usage: [1, 2] })).usage, {});
   assert.deepEqual(Context.parseContext('nope').usage, {});
 });
+
+test('parseContext keeps a contact that only has a phone or only an email', () => {
+  const tel = Context.parseContext(JSON.stringify({ contacts: [{ tel: 'ext-1' }] }));
+  assert.equal(tel.contacts.length, 1);
+  assert.equal(tel.contacts[0].tel, 'ext-1');
+  const email = Context.parseContext(JSON.stringify({ contacts: [{ email: 'a@b.c' }] }));
+  assert.equal(email.contacts[0].email, 'a@b.c');
+  assert.deepEqual(Context.parseContext(JSON.stringify({ contacts: [{}] })).contacts, []);
+});

@@ -17,6 +17,8 @@
 //   OMARCHY_RUNNER_HISTORY_FILE   qutebrowser history.sqlite (for history)
 //   OMARCHY_RUNNER_RECENT_FILE    recently-used.xbel (for recent docs)
 //   OMARCHY_RUNNER_CALENDAR_TEXT  inline "omarchy-calendar list" output (for events)
+//   OMARCHY_RUNNER_UNITS_TEXT     inline "systemctl --user list-units" output
+//   OMARCHY_RUNNER_MENU_FILE      omarchy-menu.jsonc (for settings routes)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -31,6 +33,7 @@ const Qute = require(path.join(__dirname, '..', 'lib', 'sources', 'qutebrowser.j
 const Vcard = require(path.join(__dirname, '..', 'lib', 'sources', 'vcard.js'));
 const Xbel = require(path.join(__dirname, '..', 'lib', 'sources', 'xbel.js'));
 const Cal = require(path.join(__dirname, '..', 'lib', 'sources', 'calendar.js'));
+const Menu = require(path.join(__dirname, '..', 'lib', 'sources', 'menu.js'));
 
 function home() {
   return process.env.HOME || os.homedir();
@@ -119,11 +122,12 @@ function bookmarks() {
 
 // Hyprland workspaces, for switching. Overridable for tests.
 function workspaces() {
-  let raw = process.env.OMARCHY_RUNNER_WORKSPACES_JSON || '';
-  if (!raw && process.env.OMARCHY_RUNNER_WORKSPACES_FILE) {
+  let raw;
+  if (process.env.OMARCHY_RUNNER_WORKSPACES_JSON != null) {
+    raw = process.env.OMARCHY_RUNNER_WORKSPACES_JSON;
+  } else if (process.env.OMARCHY_RUNNER_WORKSPACES_FILE) {
     raw = readText(process.env.OMARCHY_RUNNER_WORKSPACES_FILE);
-  }
-  if (!raw) {
+  } else {
     try {
       raw = execFileSync('hyprctl', ['workspaces', '-j'], { encoding: 'utf8', timeout: 2000 });
     } catch (e) { raw = ''; }
@@ -141,8 +145,10 @@ function workspaces() {
 
 // tmux sessions (name, window count, attached). Empty when no server runs.
 function tmuxSessions() {
-  let raw = process.env.OMARCHY_RUNNER_TMUX_JSON || '';
-  if (!raw) {
+  let raw;
+  if (process.env.OMARCHY_RUNNER_TMUX_JSON != null) {
+    raw = process.env.OMARCHY_RUNNER_TMUX_JSON;
+  } else {
     try {
       raw = execFileSync('tmux', ['list-sessions', '-F',
         '#{session_name}\t#{session_windows}\t#{session_attached}'],
@@ -208,6 +214,34 @@ function calendarEvents() {
   return Cal.parseEvents(raw);
 }
 
+// User units for the service runner.
+function units() {
+  let raw;
+  if (process.env.OMARCHY_RUNNER_UNITS_TEXT != null) {
+    raw = process.env.OMARCHY_RUNNER_UNITS_TEXT;
+  } else {
+    try {
+      raw = execFileSync('systemctl', ['--user', 'list-units', '--no-legend', '--plain', '--full'],
+        { encoding: 'utf8', timeout: 3000 });
+    } catch (e) { raw = ''; }
+  }
+  const out = [];
+  for (const line of String(raw).split('\n')) {
+    const cols = line.replace(/^\s*[^A-Za-z0-9]*\s*/, '').split(/\s+/);
+    if (cols.length < 4 || !cols[0]) continue;
+    out.push({ name: cols[0], active: cols[2], description: cols.slice(3).join(' ') });
+    if (out.length >= 300) break;
+  }
+  return out;
+}
+
+// Omarchy menu routes (from omarchy-menu.jsonc), for the settings runner.
+function menuRoutes() {
+  const p = process.env.OMARCHY_RUNNER_MENU_FILE ||
+    path.join(process.env.OMARCHY_PATH || '/usr/share/omarchy', 'default', 'omarchy', 'omarchy-menu.jsonc');
+  return Menu.parseMenuRoutes(readText(p));
+}
+
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
@@ -260,6 +294,8 @@ process.stdout.write(JSON.stringify({
   history: history(),
   recent: recent(),
   events: calendarEvents(),
+  units: units(),
+  menu: menuRoutes(),
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),

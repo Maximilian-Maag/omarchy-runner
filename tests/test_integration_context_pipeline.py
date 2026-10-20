@@ -45,6 +45,13 @@ class ContextPipeline(unittest.TestCase):
             "OMARCHY_RUNNER_WINDOWS_JSON": json.dumps(
                 [{"title": "Editor", "class": "kitty", "address": "0x1"}]),
             "OMARCHY_RUNNER_SEARCHENGINES": json.dumps({"g": "https://g/?q={}"}),
+            # Isolate the sources that would otherwise read the live machine, so
+            # the pipeline matches only the throwaway inputs above.
+            "OMARCHY_RUNNER_WORKSPACES_JSON": "[]",
+            "OMARCHY_RUNNER_TMUX_JSON": "",
+            "OMARCHY_RUNNER_UNITS_TEXT": "",
+            "OMARCHY_RUNNER_CALENDAR_TEXT": "No upcoming events.",
+            "OMARCHY_RUNNER_MENU_FILE": str(pathlib.Path(self.tmp.name) / "menu.jsonc"),
         })
         proc = subprocess.run(["node", str(ROOT / "bin" / "omarchy-runner-context")],
                               capture_output=True, text=True, check=True, env=env, timeout=30)
