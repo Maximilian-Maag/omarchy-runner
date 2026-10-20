@@ -144,6 +144,35 @@ test('places map to open actions and serve as defaults', () => {
   assert.deepEqual(Places.query('x', {}), []);
 });
 
+// ── places: typed paths / file: URIs ────────────────────────────────────
+test('places opens a typed absolute path, ~ path or file: URI', () => {
+  assert.equal(Places.typedPath('/etc/hosts', ''), '/etc/hosts');
+  assert.equal(Places.typedPath('~/Documents', '/data/u'), '/data/u/Documents');
+  assert.equal(Places.typedPath('~', '/data/u'), '/data/u');
+  assert.equal(Places.typedPath('file:///etc/hosts', ''), '/etc/hosts');
+  assert.equal(Places.typedPath('file:/etc/hosts', ''), '/etc/hosts');
+});
+
+test('places ignores non-paths and paths with spaces', () => {
+  assert.equal(Places.typedPath('hello', ''), '');
+  assert.equal(Places.typedPath('/a b', ''), '');
+  assert.equal(Places.typedPath('~x', ''), '');       // no home to expand
+  assert.equal(Places.typedPath('', ''), '');
+  assert.equal(Places.typedPath(null, ''), '');
+});
+
+test('a typed path becomes an openable row', () => {
+  const rows = Places.query('/etc/hosts', {});
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'path:/etc/hosts');
+  assert.equal(rows[0].actions[0].type, 'open');
+  assert.equal(rows[0].actions[0].value, '/etc/hosts');
+  assert.equal(rows[0].score, 750);
+
+  const home = Places.query('~/x', { home: '/data/u' });
+  assert.equal(home[0].id, 'path:/data/u/x');
+});
+
 // ── applications: the empty-query screen ────────────────────────────────
 test('applications defaults are the most-used, most first', () => {
   const entries = ['a', 'b', 'c'].map(n => ({ name: n, exec: n }));

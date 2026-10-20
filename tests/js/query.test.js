@@ -62,6 +62,12 @@ test('an empty rest after a filter is allowed', () => {
     { mode: 'search', text: '', filter: 'applications', raw: 'app:' });
 });
 
+test('a file: URI is not mistaken for the file: runner filter', () => {
+  assert.deepEqual(Query.parse('file:///etc/hosts'),
+    { mode: 'search', text: 'file:///etc/hosts', filter: '', raw: 'file:///etc/hosts' });
+  assert.equal(Query.parse('file:report').filter, 'files');   // still a filter
+});
+
 test('filterFor is case-insensitive and rejects non-aliases', () => {
   assert.equal(Query.filterFor('APP'), 'applications');
   assert.equal(Query.filterFor('Win'), 'windows');

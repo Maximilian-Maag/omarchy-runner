@@ -19,6 +19,7 @@
 //   OMARCHY_RUNNER_CALENDAR_TEXT  inline "omarchy-calendar list" output (for events)
 //   OMARCHY_RUNNER_UNITS_TEXT     inline "systemctl --user list-units" output
 //   OMARCHY_RUNNER_MENU_FILE      omarchy-menu.jsonc (for settings routes)
+//   OMARCHY_RUNNER_DEVICES_JSON   inline `lsblk -J` output (for devices)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -34,6 +35,7 @@ const Vcard = require(path.join(__dirname, '..', 'lib', 'sources', 'vcard.js'));
 const Xbel = require(path.join(__dirname, '..', 'lib', 'sources', 'xbel.js'));
 const Cal = require(path.join(__dirname, '..', 'lib', 'sources', 'calendar.js'));
 const Menu = require(path.join(__dirname, '..', 'lib', 'sources', 'menu.js'));
+const Lsblk = require(path.join(__dirname, '..', 'lib', 'sources', 'lsblk.js'));
 
 function home() {
   return process.env.HOME || os.homedir();
@@ -242,6 +244,19 @@ function menuRoutes() {
   return Menu.parseMenuRoutes(readText(p));
 }
 
+// Block devices for the device runner (lsblk -J).
+function devices() {
+  let raw;
+  if (process.env.OMARCHY_RUNNER_DEVICES_JSON != null) {
+    raw = process.env.OMARCHY_RUNNER_DEVICES_JSON;
+  } else {
+    try {
+      raw = execFileSync('lsblk', ['-J', '-o', 'NAME,LABEL,MOUNTPOINT,TYPE'], { encoding: 'utf8', timeout: 3000 });
+    } catch (e) { raw = ''; }
+  }
+  return Lsblk.parseLsblk(raw);
+}
+
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
@@ -296,6 +311,7 @@ process.stdout.write(JSON.stringify({
   events: calendarEvents(),
   units: units(),
   menu: menuRoutes(),
+  devices: devices(),
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),

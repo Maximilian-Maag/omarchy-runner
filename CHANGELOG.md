@@ -42,6 +42,9 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
   answered by qalc through `bin/omarchy-runner-qalc` (async, token-guarded), falling back to the
   in-process arithmetic when qalc is absent. Install libqalculate to enable it
   (`OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh`).
+- **Devices.** `runners/devices.js` mounts/unmounts/opens block devices via `udisksctl`
+  (context carries `devices`, from `lsblk -J` → `lib/sources/lsblk.js`); `Places` now opens a typed
+  absolute path, `~/…` path or `file:` URI.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

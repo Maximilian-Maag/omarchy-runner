@@ -45,6 +45,7 @@ import "lib/runners/systemd.js" as Systemd
 import "lib/runners/packages.js" as Packages
 import "lib/runners/kill.js" as Kill
 import "lib/runners/man.js" as Man
+import "lib/runners/devices.js" as Devices
 
 Item {
   id: root
@@ -150,7 +151,7 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man],
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man, Devices],
       ctx: contextWithAsync(fileHits, spellHits, calcResult),
       max: 40
     })

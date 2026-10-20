@@ -54,7 +54,9 @@
     { "path": "lib/runners/systemd.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/system.test.js"] },
     { "path": "lib/runners/packages.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/system.test.js"] },
     { "path": "lib/runners/kill.js",     "lang": "javascript", "tests": ["node", "--test", "tests/js/actions.test.js"] },
-    { "path": "lib/runners/man.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/actions.test.js"] }
+    { "path": "lib/runners/man.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/actions.test.js"] },
+    { "path": "lib/sources/lsblk.js",    "lang": "javascript", "tests": ["node", "--test", "tests/js/devices.test.js"] },
+    { "path": "lib/runners/devices.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/devices.test.js"] }
   ],
   "exempt": [
     { "path": "Runner.qml", "reason": "thin QML view over the tested engine; all logic lives in lib/*.js, which are all mutation targets. Its wiring is pinned by tests/test_regression_wiring.py." },
