@@ -38,6 +38,10 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
 - **Actions & terminate.** File rows gain open-containing-folder and copy-path; command rows gain
   run-in-terminal; `runners/kill.js` closes or force-quits an app by name (via `pkill` by name,
   never `-f`); `runners/man.js` opens `man <cmd>` / `#cmd` pages.
+- **Calculator depth.** Inputs beyond plain arithmetic (units, currency, functions, symbolic) are
+  answered by qalc through `bin/omarchy-runner-qalc` (async, token-guarded), falling back to the
+  in-process arithmetic when qalc is absent. Install libqalculate to enable it
+  (`OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh`).
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

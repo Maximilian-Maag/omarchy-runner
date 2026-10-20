@@ -61,6 +61,7 @@
     { "path": "install.sh", "reason": "installer plumbing (copy + keybinding + optional enable); exercised by the shell and e2e kinds." },
     { "path": "bin/omarchy-runner-context", "reason": "gathers context JSON and reuses the tested lib/sources/* parsers; exercised by the integration and e2e kinds." },
     { "path": "bin/omarchy-runner-record", "reason": "the frecency store's read/decay/write plumbing; the ranking it feeds (lib/frecency.js) is a mutation target, and the store's effect is pinned by the applications defaults tests." },
-    { "path": "bin/omarchy-runner-spell", "reason": "runs hunspell and prints its suggestions as JSON; the surrounding decisions (lib/sources/spell.js) and the row mapping (lib/runners/spell.js) are mutation targets, and the helper is exercised by the shell/e2e kinds." }
+    { "path": "bin/omarchy-runner-spell", "reason": "runs hunspell and prints its suggestions as JSON; the surrounding decisions (lib/sources/spell.js) and the row mapping (lib/runners/spell.js) are mutation targets, and the helper is exercised by the shell/e2e kinds." },
+    { "path": "bin/omarchy-runner-qalc", "reason": "runs qalc and prints its terse result; the calculator's decisions (lib/runners/calculator.js) are a mutation target and the helper is exercised by the shell kind." }
   ]
 }

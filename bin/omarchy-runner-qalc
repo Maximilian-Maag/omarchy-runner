@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+'use strict';
+// omarchy-runner-qalc <expression> — print qalc's terse result, or nothing.
+//
+// Used by the view for inputs beyond plain arithmetic (units, currency,
+// functions, symbolic). Runs qalc with the expression as a single argv entry
+// (never a shell string). Prints the last non-empty line of qalc's output, or
+// nothing at all when qalc is missing or reports an error, so the calculator
+// degrades to its in-process arithmetic.
+//
+// Overridable for tests:
+//   OMARCHY_RUNNER_QALC   the qalc binary (default "qalc")
+
+const { execFileSync } = require('child_process');
+
+let expr = process.argv.slice(2).join(' ').trim();
+if (expr.charAt(0) === '=') expr = expr.slice(1).trim();
+if (!expr) process.exit(0);
+
+let out = '';
+try {
+  out = execFileSync(process.env.OMARCHY_RUNNER_QALC || 'qalc', ['-t', expr],
+    { encoding: 'utf8', timeout: 3000 });
+} catch (e) {
+  out = '';
+}
+
+const lines = String(out).split('\n').map(s => s.trim()).filter(Boolean);
+const answer = lines.length ? lines[lines.length - 1] : '';
+if (answer && answer.toLowerCase().indexOf('error') === -1) process.stdout.write(answer);

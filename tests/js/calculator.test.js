@@ -71,3 +71,25 @@ test('query returns nothing for non-math or uncomputable input', () => {
   assert.deepEqual(Calc.query('123', {}), []);
   assert.deepEqual(Calc.query('2+', {}), []);
 });
+
+test('an external calcResult wins over everything', () => {
+  assert.equal(Calc.query('5 gallons in liters', { calcResult: '18.927 L' })[0].title, '18.927 L');
+  assert.equal(Calc.query('2+2', { calcResult: '4', qalc: () => 'x' })[0].title, '4');
+});
+
+test('an injected qalc function answers non-arithmetic input', () => {
+  assert.equal(Calc.query('sqrt(4)', { qalc: () => '2' })[0].title, '2');
+});
+
+test('an empty calcResult falls through to the built-in arithmetic', () => {
+  assert.equal(Calc.query('2+2', { calcResult: '' })[0].title, '4');
+});
+
+test('needsExternal flags units/functions, not arithmetic or plain words', () => {
+  assert.equal(Calc.needsExternal('5 gallons in liters'), true);
+  assert.equal(Calc.needsExternal('sqrt(4)'), true);
+  assert.equal(Calc.needsExternal('2+2'), false);
+  assert.equal(Calc.needsExternal('hello'), false);
+  assert.equal(Calc.needsExternal(''), false);
+  assert.equal(Calc.needsExternal(null), false);
+});

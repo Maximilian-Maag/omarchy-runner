@@ -78,6 +78,12 @@ Item {
   readonly property bool querying: filterText !== ""
   readonly property bool showResults: querying && rows.length > 0
 
+  // qalc answers inputs beyond plain arithmetic (units/currency/symbolic); the
+  // result arrives async and is fed back through ctx.calcResult.
+  property string calcResult: ""
+  property int calcToken: 0
+  property int pendingCalcToken: 0
+
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
     if (u.indexOf("file://") === 0) u = u.substring(7)
@@ -109,6 +115,7 @@ Item {
     reloadContext()
     scheduleFileSearch()
     scheduleSpellSearch()
+    scheduleCalcSearch()
     rebuild()
     field.forceActiveFocus()
   }
@@ -125,13 +132,14 @@ Item {
     contextProc.running = true
   }
 
-  // A shallow copy with the async hits (files, spell) folded in, so the bound
-  // `context` property is never mutated in place.
-  function contextWithAsync(fileHits, spellHits) {
+  // A shallow copy with the async hits (files, spell, qalc) folded in, so the
+  // bound `context` property is never mutated in place.
+  function contextWithAsync(fileHits, spellHits, calcResult) {
     var o = ({})
     for (var k in context) o[k] = context[k]
     o.fileHits = fileHits
     o.spellHits = spellHits
+    o.calcResult = calcResult
     return o
   }
 
@@ -143,7 +151,7 @@ Item {
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
       runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man],
-      ctx: contextWithAsync(fileHits, spellHits),
+      ctx: contextWithAsync(fileHits, spellHits, calcResult),
       max: 40
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
@@ -199,6 +207,30 @@ Item {
     pendingSpellToken = spellToken
     spellProc.command = args
     spellProc.running = true
+  }
+
+  // qalc, for inputs beyond plain arithmetic (units/currency/symbolic).
+  // Debounced and token-guarded; cleared when the query no longer needs it.
+  function scheduleCalcSearch() {
+    var q = Query.parse(filterText)
+    var want = q.mode === "calculator" || Calc.needsExternal(q.text)
+    if (!want) {
+      if (calcResult !== "") { calcResult = ""; rebuild() }
+      return
+    }
+    calcSearchTimer.restart()
+  }
+
+  function runCalcSearch() {
+    var expr = Query.parse(filterText).text
+    if (!expr) {
+      if (calcResult !== "") { calcResult = ""; rebuild() }
+      return
+    }
+    calcToken = calcToken + 1
+    pendingCalcToken = calcToken
+    calcProc.command = ["node", root.pluginDir + "bin/omarchy-runner-qalc", expr]
+    calcProc.running = true
   }
 
   function move(delta) {
@@ -297,6 +329,25 @@ Item {
     }
   }
 
+  Timer {
+    id: calcSearchTimer
+    interval: 150
+    onTriggered: root.runCalcSearch()
+  }
+
+  Process {
+    id: calcProc
+    command: []
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.pendingCalcToken !== root.calcToken) return
+        root.calcResult = String(text).trim()
+        root.rebuild()
+      }
+    }
+  }
+
   PanelWindow {
     id: panel
     visible: root.opened
@@ -343,6 +394,7 @@ Item {
             root.rebuild()
             root.scheduleFileSearch()
             root.scheduleSpellSearch()
+            root.scheduleCalcSearch()
           }
           Keys.onPressed: function(event) {
             var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
