@@ -35,6 +35,9 @@ look/shell to Omarchy. See [`docs/KRUNNER-PARITY.md`](docs/KRUNNER-PARITY.md).
   `runners/settings.js` surfaces Omarchy menu routes read live from omarchy-menu.jsonc
   (`lib/sources/menu.js`); `runners/packages.js` turns `install <pkg>` into a gated
   `omarchy pkg add` row.
+- **Actions & terminate.** File rows gain open-containing-folder and copy-path; command rows gain
+  run-in-terminal; `runners/kill.js` closes or force-quits an app by name (via `pkill` by name,
+  never `-f`); `runners/man.js` opens `man <cmd>` / `#cmd` pages.
 
 ### Changed
 - **`=` is now the calculator** (KRunner convention); `>` remains the shell-command prefix.

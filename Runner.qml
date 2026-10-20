@@ -43,6 +43,8 @@ import "lib/runners/calendar.js" as Calendar
 import "lib/runners/settings.js" as Settings
 import "lib/runners/systemd.js" as Systemd
 import "lib/runners/packages.js" as Packages
+import "lib/runners/kill.js" as Kill
+import "lib/runners/man.js" as Man
 
 Item {
   id: root
@@ -140,7 +142,7 @@ Item {
       frecency: Frecency.bonus,
       weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
       perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages],
+      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man],
       ctx: contextWithAsync(fileHits, spellHits),
       max: 40
     })
@@ -225,6 +227,10 @@ Item {
     root.close()
     if (a.type === "command") {
       Util.execDetached(a.value)
+    } else if (a.type === "terminal") {
+      // Run the command in a terminal; argv (not a shell string), so the command
+      // text is passed to bash verbatim and never re-parsed by an outer shell.
+      Util.execArgv(["uwsm-app", "--", "xdg-terminal-exec", "--", "bash", "-lc", String(a.value)])
     } else if (a.type === "launch") {
       var argv = Desktop.execArgv(a.value)
       if (argv.length === 0) return

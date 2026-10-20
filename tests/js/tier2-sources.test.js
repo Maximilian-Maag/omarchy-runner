@@ -160,3 +160,21 @@ test('parseHistory tolerates bad input', () => {
   assert.deepEqual(Qute.parseHistory('{"a":1}'), []);
   assert.deepEqual(Qute.parseHistory(null), []);
 });
+
+// ── files runner: per-result actions ────────────────────────────────────
+test('file rows offer open, open-containing-folder and copy-path', () => {
+  const out = Files.query('x', { fileHits: ['/tmp/u/a/b.txt', '/etc/hosts'] });
+  assert.deepEqual(out[0].actions.map(a => a.title), ['Open', 'Open containing folder', 'Copy path']);
+  assert.equal(out[0].actions[1].type, 'open');
+  assert.equal(out[0].actions[1].value, '/tmp/u/a');
+  assert.equal(out[0].actions[2].type, 'copy');
+  assert.equal(out[0].actions[2].value, '/tmp/u/a/b.txt');
+  assert.equal(out[1].actions[1].value, '/etc');     // /etc/hosts -> /etc
+});
+
+test('dirName returns the containing folder or root', () => {
+  assert.equal(Files.dirName('/a/b/c'), '/a/b');
+  assert.equal(Files.dirName('/top'), '/');
+  assert.equal(Files.dirName(''), '/');
+  assert.equal(Files.dirName('a/b'), 'a');   // a relative path keeps its folder
+});

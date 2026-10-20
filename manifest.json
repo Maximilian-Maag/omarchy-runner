@@ -23,6 +23,7 @@
       "Workspaces: switch to any Hyprland workspace (or next/previous); terminal sessions: attach to a tmux session or start a new one",
       "Integrations: contacts (email/call from the omarchy-contacts vdir), browser history, recent documents, and upcoming calendar events",
       "System: start/stop/restart user systemd units; Omarchy settings routes read live from the menu; 'install <pkg>' via omarchy pkg add",
+      "Actions & terminate: per-result actions (open containing folder, copy path, run a command in a terminal), kill/terminate an app by name, and 'man <cmd>' / '#cmd' man pages",
       "The machine's own plugin commands (invert, PDF night, passkey broker, clipboard, emoji) and a tips row as rows",
       "Single-line surface: opens as just an input line and blends the result list in as you type; frequent picks rank higher (frecency)",
       "'>' runs a shell command and '=' calculates; '?' shows the syntax help",
