@@ -35,13 +35,13 @@ test('vcard keeps a card that only has an email', () => {
 
 // ── sources/xbel.js ─────────────────────────────────────────────────────
 test('xbel keeps local files, newest first, decoded and deduped', () => {
-  const text = '<bookmark href="file:///home/u/old.txt"/>' +
+  const text = '<bookmark href="file:///data/u/old.txt"/>' +
     '<bookmark href="https://x.org/"/>' +
-    '<bookmark href="file:///home/u/Dir%20Name/new.txt"/>' +
-    '<bookmark href="file:///home/u/old.txt"/>';
+    '<bookmark href="file:///data/u/Dir%20Name/new.txt"/>' +
+    '<bookmark href="file:///data/u/old.txt"/>';
   assert.deepEqual(Xbel.parseXbel(text), [
-    { path: '/home/u/Dir Name/new.txt', title: 'new.txt' },
-    { path: '/home/u/old.txt', title: 'old.txt' }
+    { path: '/data/u/Dir Name/new.txt', title: 'new.txt' },
+    { path: '/data/u/old.txt', title: 'old.txt' }
   ]);
 });
 
@@ -107,10 +107,10 @@ test('history skips malformed items', () => {
 
 // ── runners/recent.js ───────────────────────────────────────────────────
 test('recent rows open the file', () => {
-  const rows = Recent.query('x', { recent: [{ path: '/home/u/a.txt', title: 'a.txt' }, { path: '/home/u/b', title: '' }] });
-  assert.deepEqual(rows.map(r => r.id), ['recent:/home/u/a.txt', 'recent:/home/u/b']);
-  assert.equal(rows[1].title, '/home/u/b');
-  assert.equal(rows[0].actions[0].value, '/home/u/a.txt');
+  const rows = Recent.query('x', { recent: [{ path: '/data/u/a.txt', title: 'a.txt' }, { path: '/data/u/b', title: '' }] });
+  assert.deepEqual(rows.map(r => r.id), ['recent:/data/u/a.txt', 'recent:/data/u/b']);
+  assert.equal(rows[1].title, '/data/u/b');
+  assert.equal(rows[0].actions[0].value, '/data/u/a.txt');
 });
 
 test('recent with no context yields nothing', () => {
