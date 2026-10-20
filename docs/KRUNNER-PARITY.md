@@ -12,6 +12,11 @@ quietly omitted.
 Source of the target: KDE UserBase "Plasma/Krunner" feature catalogue plus the built-in Plasma 6
 runner set. Each KRunner feature is mapped to its Omarchy equivalent and our current state.
 
+**Status (0.4.0):** batches **B1–B10 are implemented**, each with unit + regression + integration +
+js/shell + mutation (≥0.80, in practice 1.00) + policy-as-code. The matrix below is kept as the
+record of scope; the "no analogue" list in §3 is what remains deliberately out of scope, plus the
+cross-repo items (a shared harness repo and theme module) still open in `PROPOSED-IMPROVEMENTS.md`.
+
 ## 1. Parity matrix
 
 Legend — **Have** shipped · **Partial** exists but diverges/incomplete · **Gap** missing ·
