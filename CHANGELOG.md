@@ -15,6 +15,8 @@ The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
   catalogue now also lists `define`, `kill`, `man` and `install`.
 - **Deps installer.** `OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh` now also installs a hunspell
   dictionary (when none is present), so `spell` works alongside qalc for units/currency.
+  Installed on this box: `qalc` (libqalculate) and `hunspell-en_us`. Note qalc converts with `to`,
+  not `in` — `= 5 gal to L`, since `in` is the inch unit (`= 5 gallon in liter` returns nonsense).
 
 ## [0.4.0] — KRunner drop-in parity
 
