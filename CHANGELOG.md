@@ -13,6 +13,8 @@ The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 - **Dictionary.** `define <word>` (`definition` / `dictionary` / `dict` also work) looks the word up.
   This box ships no local dictionary data (no wordnet/dict/sdcv), so the lookup is online; the help
   catalogue now also lists `define`, `kill`, `man` and `install`.
+- **Deps installer.** `OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh` now also installs a hunspell
+  dictionary (when none is present), so `spell` works alongside qalc for units/currency.
 
 ## [0.4.0] — KRunner drop-in parity
 

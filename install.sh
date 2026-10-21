@@ -7,7 +7,7 @@
 # Everything is user-level, so no root is needed. Two switches exist so the
 # installer is safe to exercise in tests and never surprises you:
 #   OMARCHY_RUNNER_SKIP_IPC=1     do not talk to the running shell (no rescan/enable)
-#   OMARCHY_RUNNER_INSTALL_DEPS=1 install the optional calculator backend (libqalculate)
+#   OMARCHY_RUNNER_INSTALL_DEPS=1 install optional backend deps (libqalculate, hunspell dictionary)
 set -euo pipefail
 
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,7 +59,7 @@ else
   echo "omarchy-runner: $MAIN not found — add this line yourself: $REQUIRE_LINE" >&2
 fi
 
-# 4. Optional backend dependency. Kept off by default: `omarchy pkg add` is
+# 4. Optional backend dependencies. Kept off by default: `omarchy pkg add` is
 #    biometric-gated and must be a deliberate choice.
 if [ -n "${OMARCHY_RUNNER_INSTALL_DEPS:-}" ]; then
   if command -v qalc >/dev/null 2>&1; then
@@ -68,8 +68,15 @@ if [ -n "${OMARCHY_RUNNER_INSTALL_DEPS:-}" ]; then
     echo "omarchy-runner: installing libqalculate (qalc)…"
     omarchy pkg add libqalculate
   fi
+  if compgen -G "/usr/share/hunspell/*.dic" >/dev/null 2>&1 ||
+     compgen -G "/usr/share/myspell/*.dic" >/dev/null 2>&1; then
+    echo "omarchy-runner: hunspell dictionary already present"
+  else
+    echo "omarchy-runner: installing the hunspell en_US dictionary…"
+    omarchy pkg add hunspell-en_us
+  fi
 else
-  echo "omarchy-runner: calculator uses its built-in parser; for units/currency run:"
+  echo "omarchy-runner: calculator uses its built-in parser; for units/currency and 'spell' run:"
   echo "    OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh    (needs your key/password)"
 fi
 
