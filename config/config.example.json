@@ -1,0 +1,7 @@
+{
+  "max": 40,
+  "perRunnerCap": 8,
+  "position": "center",
+  "disabled": [],
+  "weights": { "applications": 1.4, "calculator": 1.4, "web": 1.2, "files": 0.8 }
+}

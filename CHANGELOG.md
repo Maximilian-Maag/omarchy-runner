@@ -3,6 +3,17 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.5.0] — configurability and dictionary
+
+### Added
+- **Config file.** `~/.config/omarchy-runner/config.json` (see [`docs/CONFIG.md`](docs/CONFIG.md))
+  sets the result count, per-runner cap, surface position, disabled runners and per-runner weights.
+  Every field is optional and validated by `lib/config.js`, so a bad file falls back to the defaults
+  and can never break the launcher.
+- **Dictionary.** `define <word>` (`definition` / `dictionary` / `dict` also work) looks the word up.
+  This box ships no local dictionary data (no wordnet/dict/sdcv), so the lookup is online; the help
+  catalogue now also lists `define`, `kill`, `man` and `install`.
+
 ## [0.4.0] — KRunner drop-in parity
 
 Working towards a drop-in replacement for KRunner: cover its functionality, adapt only the

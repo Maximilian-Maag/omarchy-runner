@@ -58,7 +58,7 @@ class Wiring(unittest.TestCase):
         self.assertTrue((ROOT / "bin" / "omarchy-runner-context").is_file())
 
     def test_no_runner_is_registered_twice_in_the_view(self):
-        match = re.search(r"runners:\s*\[([^\]]*)\]", QML)
+        match = re.search(r"allRunners:\s*\[([^\]]*)\]", QML)
         if match is None:
             self.fail("the view must list its runners")
         names = re.findall(r"\b([A-Za-z][A-Za-z0-9]*)\b", match.group(1))

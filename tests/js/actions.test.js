@@ -6,6 +6,7 @@ const Man = require('../../lib/runners/man.js');
 const Engine = require('../../lib/engine.js');
 const Query = require('../../lib/query.js');
 const Fuzzy = require('../../lib/fuzzy.js');
+const Dict = require('../../lib/runners/dictionary.js');
 
 // ── runners/kill.js ─────────────────────────────────────────────────────
 test('kill offers SIGTERM and SIGKILL by name (never -f)', () => {
@@ -54,4 +55,30 @@ test('a command row offers Run and Run in terminal', () => {
   const rows = Engine.run({ query: Query.parse('> echo hi'), fuzzy: Fuzzy, runners: [], ctx: {} });
   assert.deepEqual(rows[0].actions.map(a => a.type), ['command', 'terminal']);
   assert.equal(rows[0].actions[1].value, 'echo hi');
+});
+
+// ── runners/dictionary.js ───────────────────────────────────────────────
+test('define offers an online lookup for a word', () => {
+  const r = Dict.query('define ubiquitous')[0];
+  assert.equal(r.id, 'dict:ubiquitous');
+  assert.equal(r.category, 'Dictionary');
+  assert.equal(r.score, 700);
+  assert.equal(r.actions[0].type, 'open');
+  assert.equal(r.actions[0].value, 'https://www.thefreedictionary.com/ubiquitous');
+  assert.equal(Dict.query('definition ubiquitous')[0].id, 'dict:ubiquitous');
+  assert.equal(Dict.query('dict ubiquitous')[0].id, 'dict:ubiquitous');
+});
+
+test('define lowercases the id but keeps the original word in the title', () => {
+  const r = Dict.query('define Ubiquitous')[0];
+  assert.equal(r.id, 'dict:ubiquitous');
+  assert.equal(r.title, 'Define Ubiquitous');
+});
+
+test('define refuses non-words and non-matches', () => {
+  assert.deepEqual(Dict.query('define 123'), []);
+  assert.deepEqual(Dict.query('define a;rm -rf /'), []);
+  assert.deepEqual(Dict.query('define'), []);
+  assert.deepEqual(Dict.query('hello'), []);
+  assert.deepEqual(Dict.query(null), []);
 });

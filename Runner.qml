@@ -46,6 +46,8 @@ import "lib/runners/packages.js" as Packages
 import "lib/runners/kill.js" as Kill
 import "lib/runners/man.js" as Man
 import "lib/runners/devices.js" as Devices
+import "lib/runners/dictionary.js" as Dictionary
+import "lib/config.js" as Config
 
 Item {
   id: root
@@ -84,6 +86,10 @@ Item {
   property string calcResult: ""
   property int calcToken: 0
   property int pendingCalcToken: 0
+
+  // User config: unknown runners can be disabled, and the result count, per-runner
+  // cap, weights and surface position are all overridable from disk.
+  readonly property var config: Config.normalize(context.config || {})
 
   readonly property string pluginDir: {
     var u = String(Qt.resolvedUrl("."))
@@ -144,16 +150,20 @@ Item {
     return o
   }
 
+  // Every runner the view knows; the enabled subset honours the config.
+  readonly property var allRunners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man, Devices, Dictionary]
+  readonly property var enabledRunners: allRunners.filter(function (r) { return Config.isEnabled(config, r.id) })
+
   function rebuild() {
     rows = Engine.run({
       query: Query.parse(filterText),
       fuzzy: Fuzzy,
       frecency: Frecency.bonus,
-      weights: { applications: 1.4, calculator: 1.4, web: 1.2, files: 0.8 },
-      perRunnerCap: 8,
-      runners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man, Devices],
+      weights: config.weights,
+      perRunnerCap: config.perRunnerCap,
+      runners: enabledRunners,
       ctx: contextWithAsync(fileHits, spellHits, calcResult),
-      max: 40
+      max: config.max
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
     actionIndex = 0
@@ -370,7 +380,9 @@ Item {
       Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
       radius: root.cornerRadius
       anchors.horizontalCenter: parent.horizontalCenter
-      y: Math.max(Style.gapsOut, Math.round((panel.height - height) / 2))
+      y: root.config.position === "top"
+         ? Style.gapsOut
+         : Math.max(Style.gapsOut, Math.round((panel.height - height) / 2))
       color: root.background
       borderSpec: root.borderSpec
       padding: Style.spacing.panelPadding

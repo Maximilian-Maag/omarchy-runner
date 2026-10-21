@@ -15,7 +15,8 @@ test('the catalogue leads with the command affordance', () => {
 
 test('the catalogue covers command, calculator, filter, web and help', () => {
   const ids = Help.tips({}).map(t => t.id);
-  assert.deepEqual(ids, ['help:command', 'help:calc', 'help:filter', 'help:web', 'help:help']);
+  assert.deepEqual(ids, ['help:command', 'help:calc', 'help:filter', 'help:web', 'help:help',
+    'help:dict', 'help:kill', 'help:man', 'help:install']);
 });
 
 test('each catalogue entry carries an icon for its key', () => {
@@ -30,7 +31,8 @@ test('each catalogue entry carries an icon for its key', () => {
 
 test('tips append the live search keywords after the catalogue', () => {
   const titles = Help.tips({ g: 'u', dd: 'u' }).map(t => t.title);
-  assert.deepEqual(titles, ['> <command>', '= <expression>', '<runner>: <text>', '<keyword>: <text>', '?', 'g <text>', 'dd <text>']);
+  assert.deepEqual(titles, ['> <command>', '= <expression>', '<runner>: <text>', '<keyword>: <text>', '?',
+    'define <word>', 'kill <app>', 'man <cmd>', 'install <pkg>', 'g <text>', 'dd <text>']);
 });
 
 test('tips are capped at eight keywords', () => {

@@ -20,6 +20,7 @@
 //   OMARCHY_RUNNER_UNITS_TEXT     inline "systemctl --user list-units" output
 //   OMARCHY_RUNNER_MENU_FILE      omarchy-menu.jsonc (for settings routes)
 //   OMARCHY_RUNNER_DEVICES_JSON   inline `lsblk -J` output (for devices)
+//   OMARCHY_RUNNER_CONFIG_FILE    user config JSON (default ~/.config/omarchy-runner/config.json)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
 // It reuses the lib/sources/* parsers so each format has exactly one
@@ -257,6 +258,16 @@ function devices() {
   return Lsblk.parseLsblk(raw);
 }
 
+// User config (~/.config/omarchy-runner/config.json). Passed through raw; the
+// view normalizes it with lib/config.js, so a bad/missing file is harmless.
+function config() {
+  const p = process.env.OMARCHY_RUNNER_CONFIG_FILE ||
+    path.join(process.env.XDG_CONFIG_HOME || path.join(home(), '.config'), 'omarchy-runner', 'config.json');
+  let data = {};
+  try { data = JSON.parse(readText(p)); } catch (e) { data = {}; }
+  return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
+}
+
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
@@ -315,5 +326,6 @@ process.stdout.write(JSON.stringify({
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),
+  config: config(),
   home: home()
 }));
