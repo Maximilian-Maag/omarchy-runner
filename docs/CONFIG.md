@@ -23,9 +23,9 @@ the default, so a broken config can never break the launcher. See
 ## Runner ids
 
 `applications`, `calculator`, `web`, `windows`, `sessions`, `places`, `files`,
-`bookmarks`, `commands`, `help`, `datetime`, `unicode`, `env`, `spell`, `media`,
+`bookmarks`, `plugins`, `help`, `datetime`, `unicode`, `env`, `spell`, `media`,
 `workspaces`, `tmux`, `contacts`, `history`, `recent`, `calendar`, `settings`,
-`systemd`, `packages`, `kill`, `man`, `devices`.
+`systemd`, `packages`, `kill`, `man`, `devices`, `dictionary`.
 
 ## Example
 
