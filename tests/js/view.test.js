@@ -39,13 +39,19 @@ test('iconKind separates a path from an icon name', () => {
   assert.equal(View.iconKind(null), 'glyph');
 });
 
-test('remember bounds the cache and keeps the newest key', () => {
+test('remember bounds the cache and drops the oldest, keeping the newest', () => {
   assert.deepEqual(View.remember({}, 'x', [1], 2), { x: [1] });
 
   const b = View.remember({ a: 1, b: 2 }, 'c', 3, 2);
-  assert.deepEqual(Object.keys(b).sort(), ['a', 'c']);   // b dropped, c newest
+  assert.deepEqual(Object.keys(b).sort(), ['b', 'c']);   // a (oldest) evicted, c newest
   assert.equal(b.c, 3);
-  assert.equal(b.a, 1);
+  assert.equal(b.b, 2);
+});
+
+test('remember keeps the most recent entries as the cache rolls over', () => {
+  let cache = {};
+  for (const k of ['a', 'b', 'c', 'd']) cache = View.remember(cache, k, k, 2);
+  assert.deepEqual(Object.keys(cache).sort(), ['c', 'd']);   // a, b rolled off
 });
 
 test('remember overwrites an existing key without growing', () => {
