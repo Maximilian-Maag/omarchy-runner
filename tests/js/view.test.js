@@ -59,3 +59,30 @@ test('remember overwrites an existing key without growing', () => {
   assert.equal(out.a, 9);
   assert.deepEqual(Object.keys(out).sort(), ['a', 'b']);
 });
+
+test('cached reads an own entry and ignores Object.prototype members', () => {
+  // A query equal to an inherited member must NOT be treated as a cache hit; the
+  // value a plain lookup returns is a function, which then makes Files.query throw
+  // on `hits.forEach` and the file runner yield nothing.
+  for (const k of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf']) {
+    assert.equal(View.cached({}, k), null, k + ' must not be a cache hit on an empty cache');
+  }
+  assert.deepEqual(View.cached({ x: ['/a'] }, 'x'), ['/a']);
+  assert.deepEqual(View.cached({ constructor: ['/b'] }, 'constructor'), ['/b']);
+  assert.deepEqual(View.cached({ x: [] }, 'x'), []);   // a cached empty list is still a hit
+  assert.equal(View.cached(null, 'x'), null);
+  assert.equal(View.cached(undefined, 'x'), null);
+});
+
+test('a "constructor" query is not a cache hit, so the real search runs', () => {
+  // Mirror scheduleFileSearch's decision: with the guard fixed, the lookup returns
+  // null for "constructor" and the caller restarts the fd search instead of feeding
+  // an inherited function to the Files runner.
+  const decide = (cache, query) => {
+    const hit = View.cached(cache, query);
+    return hit !== null ? { hits: hit, searched: false } : { hits: [], searched: true };
+  };
+  assert.deepEqual(decide({}, 'constructor'), { hits: [], searched: true });
+  assert.deepEqual(decide({ constructor: ['/real'] }, 'constructor'),
+    { hits: ['/real'], searched: false });
+});

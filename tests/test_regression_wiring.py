@@ -64,6 +64,13 @@ class Wiring(unittest.TestCase):
         names = re.findall(r"\b([A-Za-z][A-Za-z0-9]*)\b", match.group(1))
         self.assertEqual(len(names), len(set(names)))
 
+    def test_view_reads_the_file_cache_by_own_property(self):
+        # Runner.qml must use View.cached, not a bare `fileCache[key]` truth test: the
+        # latter reads an inherited Object.prototype member for a query like
+        # "constructor" and skips the real fd search. This pins the fix in the view.
+        self.assertNotRegex(QML, r"fileCache\s*\[")
+        self.assertIn("View.cached(fileCache, filterText)", QML)
+
     def test_env_runner_is_reachable_through_calculator_mode(self):
         # The parser consumes the "=" prefix, so the env runner must match the
         # bare name and the engine must consult it in "=" mode. A regression here

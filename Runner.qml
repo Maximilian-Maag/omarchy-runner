@@ -177,8 +177,12 @@ Item {
       if (fileHits.length > 0) { fileHits = []; rebuild() }
       return
     }
-    if (fileCache[filterText]) {
-      fileHits = fileCache[filterText]
+    // An own-property lookup (View.cached), never a bare property lookup: a query
+    // equal to an Object.prototype member ("constructor", ...) would otherwise read
+    // back an inherited function, skip the real search, and make Files.query throw.
+    var hit = View.cached(fileCache, filterText)
+    if (hit !== null) {
+      fileHits = hit
       rebuild()
       return
     }
