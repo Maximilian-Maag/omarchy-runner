@@ -9,7 +9,7 @@
 //   OMARCHY_RUNNER_WINDOWS_JSON   inline hyprctl-clients JSON (wins)
 //   OMARCHY_RUNNER_WINDOWS_FILE   path to a hyprctl-clients JSON file
 //   OMARCHY_RUNNER_SEARCHENGINES  JSON object of { keyword: "url with {}" }
-//   OMARCHY_RUNNER_QUTE_DIR       the qutebrowser config dir (for bookmarks)
+//   OMARCHY_RUNNER_QUTE_DIR       the qutebrowser config dir (bookmarks, searchengines)
 //   OMARCHY_RUNNER_ENV_JSON       inline env object (for the "=VAR" runner)
 //   OMARCHY_RUNNER_WORKSPACES_JSON/FILE  hyprctl workspaces JSON (wins)
 //   OMARCHY_RUNNER_TMUX_JSON      tmux sessions as "name\twindows\tattached" lines
@@ -268,13 +268,18 @@ function config() {
   return (data && typeof data === 'object' && !Array.isArray(data)) ? data : {};
 }
 
+// Search engines, in precedence order: the OMARCHY_RUNNER_SEARCHENGINES override
+// (so the pipeline is testable without a live session), then the user's own
+// qutebrowser config, then a small built-in map of common engines.
 function searchengines() {
   if (process.env.OMARCHY_RUNNER_SEARCHENGINES) {
     try {
       const o = JSON.parse(process.env.OMARCHY_RUNNER_SEARCHENGINES);
       if (o && typeof o === 'object' && !Array.isArray(o)) return o;
-    } catch (e) { /* fall through to the defaults */ }
+    } catch (e) { /* fall through to the config and then the defaults */ }
   }
+  const fromConfig = quteSearchengines();
+  if (Object.keys(fromConfig).length) return fromConfig;
   return {
     g: 'https://www.google.com/search?q={}',
     dd: 'https://duckduckgo.com/?q={}',
@@ -282,6 +287,15 @@ function searchengines() {
     gh: 'https://github.com/search?q={}',
     wp: 'https://en.wikipedia.org/w/index.php?search={}'
   };
+}
+
+// The user's searchengines, read from qutebrowser's autoconfig.yml (the same
+// config dir the bookmarks come from). Empty when the file or the setting is
+// absent, so the caller can fall back to the built-in map.
+function quteSearchengines() {
+  const configHome = process.env.XDG_CONFIG_HOME || path.join(home(), '.config');
+  const dir = process.env.OMARCHY_RUNNER_QUTE_DIR || path.join(configHome, 'qutebrowser');
+  return Qute.parseSearchengines(readText(path.join(dir, 'autoconfig.yml')));
 }
 
 function stateDir() {

@@ -161,6 +161,72 @@ test('parseHistory tolerates bad input', () => {
   assert.deepEqual(Qute.parseHistory(null), []);
 });
 
+// ── qutebrowser searchengines (autoconfig.yml) ──────────────────────────
+test('parseSearchengines reads the nested url.searchengines block', () => {
+  const yml = [
+    'settings:',
+    '  url.searchengines:',
+    '    global:',
+    '      DEFAULT: https://duckduckgo.com/?q={}',
+    '      g: https://www.google.com/search?q={}',
+    '  tabs.padding:',                      // a following dict setting, own map
+    '    global:',
+    '      top: 0',
+  ].join(NL) + NL;
+  assert.deepEqual(Qute.parseSearchengines(yml), {
+    DEFAULT: 'https://duckduckgo.com/?q={}',
+    g: 'https://www.google.com/search?q={}',
+  });
+});
+
+test('parseSearchengines reads a flat, hand-written block', () => {
+  const yml = 'searchengines:' + NL +
+              '  myengine: https://example.com/?q={}' + NL;
+  assert.deepEqual(Qute.parseSearchengines(yml), { myengine: 'https://example.com/?q={}' });
+});
+
+test('parseSearchengines skips group headers, comments and blank lines', () => {
+  const yml = [
+    'url.searchengines:',
+    '    global:',
+    '      # a comment, not an engine',
+    '',
+    '      g: https://g/?q={}',
+  ].join(NL) + NL;
+  assert.deepEqual(Qute.parseSearchengines(yml), { g: 'https://g/?q={}' });
+});
+
+test('parseSearchengines skips a non-mapping line but keeps reading', () => {
+  const yml = 'searchengines:' + NL +
+              '  g: https://g/?q={}' + NL +
+              '  nonsense' + NL +
+              '  dd: https://ddg/?q={}' + NL;
+  assert.deepEqual(Qute.parseSearchengines(yml), {
+    g: 'https://g/?q={}',
+    dd: 'https://ddg/?q={}',
+  });
+});
+
+test('parseSearchengines returns nothing without the searchengines key', () => {
+  assert.deepEqual(Qute.parseSearchengines('settings:' + NL + '  a: b' + NL), {});
+  assert.deepEqual(Qute.parseSearchengines(''), {});
+  assert.deepEqual(Qute.parseSearchengines(null), {});
+});
+
+test('parseSearchengines unquotes a quoted url', () => {
+  const yml = 'searchengines:' + NL +
+              '  g: "https://g/?q={}"' + NL +
+              "  dd: 'https://ddg/?q={}'" + NL;
+  assert.deepEqual(Qute.parseSearchengines(yml), {
+    g: 'https://g/?q={}',
+    dd: 'https://ddg/?q={}',
+  });
+});
+
+test('parseSearchengines leaves an unterminated quote verbatim', () => {
+  assert.deepEqual(Qute.parseSearchengines('searchengines:' + NL + '  g: "' + NL), { g: '"' });
+});
+
 // ── files runner: per-result actions ────────────────────────────────────
 test('file rows offer open, open-containing-folder and copy-path', () => {
   const out = Files.query('x', { fileHits: ['/tmp/u/a/b.txt', '/etc/hosts'] });

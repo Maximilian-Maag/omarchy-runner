@@ -35,8 +35,9 @@ class ContextPipeline(unittest.TestCase):
         self.home = pathlib.Path(self.tmp.name) / "home"
         (self.home / "Downloads").mkdir(parents=True)
 
-    def _run_cli(self):
+    def _run_cli(self, searchengines_env: "str | None" = '{"g": "https://g/?q={}"}'):
         env = dict(os.environ)
+        env.pop("OMARCHY_RUNNER_SEARCHENGINES", None)
         env.update({
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(pathlib.Path(self.tmp.name) / "config"),
@@ -44,7 +45,6 @@ class ContextPipeline(unittest.TestCase):
             "OMARCHY_RUNNER_APPS_DIRS": str(self.apps),
             "OMARCHY_RUNNER_WINDOWS_JSON": json.dumps(
                 [{"title": "Editor", "class": "kitty", "address": "0x1"}]),
-            "OMARCHY_RUNNER_SEARCHENGINES": json.dumps({"g": "https://g/?q={}"}),
             # Isolate the sources that would otherwise read the live machine, so
             # the pipeline matches only the throwaway inputs above.
             "OMARCHY_RUNNER_WORKSPACES_JSON": "[]",
@@ -53,6 +53,8 @@ class ContextPipeline(unittest.TestCase):
             "OMARCHY_RUNNER_CALENDAR_TEXT": "No upcoming events.",
             "OMARCHY_RUNNER_MENU_FILE": str(pathlib.Path(self.tmp.name) / "menu.jsonc"),
         })
+        if searchengines_env is not None:
+            env["OMARCHY_RUNNER_SEARCHENGINES"] = searchengines_env
         proc = subprocess.run(["node", str(ROOT / "bin" / "omarchy-runner-context")],
                               capture_output=True, text=True, check=True, env=env, timeout=30)
         return json.loads(proc.stdout)
@@ -72,6 +74,28 @@ class ContextPipeline(unittest.TestCase):
         self.assertEqual(len(ctx["windows"]), 1)
         self.assertTrue(any(p["label"] == "Downloads" for p in ctx["places"]))
         self.assertEqual(ctx["searchengines"]["g"], "https://g/?q={}")
+
+    def test_searchengines_are_read_from_qutebrowser_config(self):
+        # Without the env override, the engines must come from the user's own
+        # qutebrowser config (autoconfig.yml), which the task advertises.
+        qute = pathlib.Path(self.tmp.name) / "config" / "qutebrowser"
+        qute.mkdir(parents=True)
+        (qute / "autoconfig.yml").write_text(
+            "settings:\n"
+            "  url.searchengines:\n"
+            "    global:\n"
+            "      g: https://google.com/search?q={}\n"
+            "      my: https://my.example/?q={}\n"
+        )
+        ctx = self._parse(json.dumps(self._run_cli(searchengines_env=None)))
+        self.assertEqual(ctx["searchengines"]["my"], "https://my.example/?q={}")
+        self.assertEqual(ctx["searchengines"]["g"], "https://google.com/search?q={}")
+
+    def test_searchengines_fall_back_to_the_built_in_map(self):
+        # No env override and no qutebrowser config: the small built-in map stands.
+        ctx = self._parse(json.dumps(self._run_cli(searchengines_env=None)))
+        self.assertIn("dd", ctx["searchengines"])
+        self.assertIn("g", ctx["searchengines"])
 
     def test_query_matches_through_the_whole_pipeline(self):
         ctx = self._parse(json.dumps(self._run_cli()))
