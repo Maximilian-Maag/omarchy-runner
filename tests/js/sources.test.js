@@ -97,6 +97,18 @@ test('execArgv splits the Exec and honours quotes', () => {
   assert.deepEqual(Desktop.execArgv(''), []);
 });
 
+test('execArgv at the empty-string boundary yields nothing, never a phantom token', () => {
+  // The scanning loop's bound (desktop.js:56) must not read past the string and
+  // invent an empty argument: an empty or whitespace-only Exec is an empty vector.
+  assert.deepEqual(Desktop.execArgv(''), []);
+  assert.deepEqual(Desktop.execArgv('   '), []);
+  assert.deepEqual(Desktop.execArgv('\t'), []);
+  assert.deepEqual(Desktop.execArgv('   %U %f   '), []);   // field codes stripped -> empty
+  // A trailing quote/eof must not append a spurious empty token either.
+  assert.deepEqual(Desktop.execArgv('a b'), ['a', 'b']);
+  assert.deepEqual(Desktop.execArgv('"a"'), ['a']);
+});
+
 test('parseContext carries the usage store, defaulting to empty', () => {
   const ctx = Context.parseContext(JSON.stringify({ usage: { 'app:x': { count: 3 } } }));
   assert.equal(ctx.usage['app:x'].count, 3);

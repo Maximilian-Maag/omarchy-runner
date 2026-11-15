@@ -9,6 +9,16 @@ test('utcTimeString formats and pads', () => {
   assert.equal(DT.utcTimeString(T), '03:04:05');
 });
 
+test('the 10-boundary is rendered without a leading zero (pad at exactly 10)', () => {
+  // pad() must be `< 10`, not `<= 10`: a clock at 10:00:00 is "10:00:00", never
+  // "010:00:00". A single-digit-only test leaves this edge uncovered.
+  const localTen = new Date(2026, 0, 1, 10, 0, 0).getTime();   // 10:00:00 local
+  assert.equal(DT.timeString(localTen), '10:00:00');
+  assert.equal(DT.utcTimeString(Date.UTC(2026, 0, 1, 10, 0, 0)), '10:00:00');
+  // and 09 still pads, so the test pins both sides of the boundary
+  assert.equal(DT.utcTimeString(Date.UTC(2026, 0, 1, 9, 9, 9)), '09:09:09');
+});
+
 test('local date/time formatting has the right shape', () => {
   assert.match(DT.dateString(T), /^\d{4}-\d{2}-\d{2}$/);
   assert.match(DT.timeString(T), /^\d{2}:\d{2}:\d{2}$/);

@@ -25,11 +25,7 @@
     { "path": "lib/runners/plugins.js",      "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
     { "path": "lib/sources/fd.js",           "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
     { "path": "lib/sources/qutebrowser.js",  "lang": "javascript", "tests": ["node", "--test", "tests/js/tier2-sources.test.js"] },
-    { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"],
-      "equivalent": [
-        { "line": 56, "kind": "lt->le",
-          "reason": "in execArgv, `for (var i = 0; i < s.length; i++)` -> `i <= s.length`: at i == s.length, charAt() returns '' which falls to the `else` branch and appends nothing, so the vector is identical. Proven by comparing execArgv's return value (original vs mutant) over ten inputs including quotes, trailing spaces and an unterminated quote - all identical." }
-      ] },
+    { "path": "lib/sources/desktop.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
     { "path": "lib/sources/context.js", "lang": "javascript", "tests": ["node", "--test", "tests/js/sources.test.js"] },
     { "path": "lib/frecency.js",         "lang": "javascript", "tests": ["node", "--test", "tests/js/frecency.test.js"] },
     { "path": "lib/view.js",             "lang": "javascript", "tests": ["node", "--test", "tests/js/view.test.js"] },
