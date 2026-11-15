@@ -47,3 +47,11 @@ bash install.sh
 
 Installs the plugin into `~/.config/omarchy/plugins/Maximilian-Maag.runner/`,
 enables it, and wires the `Alt+Space` keybinding.
+
+To remove it again, reversing exactly what the install added (the plugin copy, the
+`runner-bindings.lua` fragment, and the `require` block in `hyprland.lua`, leaving a file
+that is not ours alone):
+
+```bash
+bash install.sh --uninstall
+```

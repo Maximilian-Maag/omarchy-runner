@@ -4,6 +4,9 @@
 # Installs the plugin into the user's Omarchy plugin directory, wires the
 # ALT+SPACE keybinding, and (optionally) enables it in the running shell.
 #
+#   ./install.sh                     install / update everything
+#   ./install.sh --uninstall         remove what this script installed, and only that
+#
 # Everything is user-level, so no root is needed. Two switches exist so the
 # installer is safe to exercise in tests and never surprises you:
 #   OMARCHY_RUNNER_SKIP_IPC=1     do not talk to the running shell (no rescan/enable)
@@ -16,6 +19,76 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 DEST="$CONFIG_HOME/omarchy/plugins/$PLUGIN_ID"
 HYPR_DIR="$CONFIG_HOME/hypr"
 BINDINGS="$HYPR_DIR/runner-bindings.lua"
+BINDINGS_MARKER='-- omarchy-runner:'
+MAIN="$HYPR_DIR/hyprland.lua"
+REQUIRE_LINE='require("hypr.runner-bindings")'
+REQUIRE_MARKER='-- omarchy-runner'
+
+say() { printf '  %s\n' "$1"; }
+warn() { printf 'WARNING: %s\n' "$1" >&2; }
+
+# Remove an installed file only when it is this plugin's. The plugin tree is
+# identified by the id in its manifest, the bindings fragment by the marker line
+# install.sh writes as its first line, so a file somebody else put at either path
+# is left alone rather than deleted.
+uninstall() {
+  echo "omarchy-runner: uninstalling $PLUGIN_ID"
+
+  if [ -f "$DEST/manifest.json" ] && grep -q "\"id\": *\"$PLUGIN_ID\"" "$DEST/manifest.json"; then
+    rm -rf "$DEST"
+    say "removed $DEST"
+  elif [ -e "$DEST" ]; then
+    warn "$DEST is not this plugin — left alone."
+  fi
+
+  if [ -f "$BINDINGS" ] && head -1 "$BINDINGS" | grep -qF -- "$BINDINGS_MARKER"; then
+    rm -f "$BINDINGS"
+    say "removed $BINDINGS"
+  elif [ -f "$BINDINGS" ]; then
+    warn "$BINDINGS is not ours — left alone."
+  fi
+
+  if [ -f "$MAIN" ] && grep -qF "$REQUIRE_LINE" "$MAIN"; then
+    # Remove the require line by exact content, never with `sed -i`, so the user's
+    # config is only ever rewritten one block smaller. install.sh appends the line
+    # as a block — a blank line, a `-- omarchy-runner` marker, then the line — so the
+    # whole block comes back out: leaving the marker (and its blank line) behind
+    # would stack another one on the file at every install/uninstall cycle.
+    kept="$(mktemp)"
+    mapfile -t lines < "$MAIN"
+    out=()
+    for line in "${lines[@]}"; do
+      if [ "$line" = "$REQUIRE_LINE" ]; then
+        if [ "${#out[@]}" -gt 0 ] && [ "${out[-1]}" = "$REQUIRE_MARKER" ]; then
+          unset 'out[-1]'
+          if [ "${#out[@]}" -gt 0 ] && [ -z "${out[-1]}" ]; then
+            unset 'out[-1]'
+          fi
+        fi
+        continue
+      fi
+      out+=("$line")
+    done
+    for line in ${out[@]+"${out[@]}"}; do
+      printf '%s\n' "$line"
+    done > "$kept"
+    mv "$kept" "$MAIN"
+    say "took the require line back out of $MAIN"
+  fi
+
+  if [ -z "${OMARCHY_RUNNER_SKIP_IPC:-}" ] && command -v omarchy >/dev/null 2>&1; then
+    omarchy plugin disable "$PLUGIN_ID" >/dev/null 2>&1 || true
+    say "disabled in the shell"
+  fi
+
+  echo ""
+  echo "Done. Reload Hyprland config:  hyprctl reload"
+}
+
+if [ "${1:-}" = "--uninstall" ]; then
+  uninstall
+  exit 0
+fi
 
 echo "omarchy-runner: installing $PLUGIN_ID"
 
