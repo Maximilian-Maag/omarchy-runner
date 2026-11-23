@@ -3,6 +3,16 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.6.1]
+
+### Fixed
+- **Reopening kept the last query.** `open()` reset `filterText` but not the `TextField`
+  itself, which owns the visible input and is what emits `onTextChanged`: the launcher
+  reopened with the previous session's text in the box and the first keystroke appended
+  to it. The same omission meant `initialQuery` never appeared in the box at all. Both
+  now come from one value (`initial`), so a reopen starts empty unless the caller seeds
+  a query.
+
 ## [0.6.0] — the surface behaves like KRunner
 
 The engine answered like KRunner; the surface it drew did not. This release is about

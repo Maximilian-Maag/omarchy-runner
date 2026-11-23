@@ -141,13 +141,19 @@ Item {
   function open(payloadJson) {
     var payload = ({})
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
-    if (payload.initialQuery) filterText = String(payload.initialQuery)
-    else filterText = ""
+    var initial = payload.initialQuery ? String(payload.initialQuery) : ""
+    opened = true
+    // The TextField owns the visible input and is what emits onTextChanged, so it
+    // has to be reset as well: clearing only `filterText` left the previous
+    // session's text sitting in the box (the launcher reopened on a stale query,
+    // and the first keystroke appended to it), and it meant `initialQuery` never
+    // appeared at all.
+    if (field.text !== initial) field.text = initial
+    filterText = initial
     selectedIndex = 0
     actionIndex = 0
     showDefaults = false
     fileHits = []
-    opened = true
     reloadContext()
     scheduleFileSearch()
     scheduleSpellSearch()
