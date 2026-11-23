@@ -3,6 +3,37 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.6.0] — the surface behaves like KRunner
+
+The engine answered like KRunner; the surface it drew did not. This release is about
+what the launcher looks and feels like to use, not what it knows.
+
+### Added
+- **Real icons.** Application, place and file rows carried the `.desktop` `Icon=`
+  *name* ("firefox", "text-x-generic"), which the view tried to draw as a file and
+  rendered as a blank box, falling back to a single letter. Names are now resolved
+  through the shell's own `appLibrary.iconSource()` — the same lookup the Omarchy menu
+  uses — so an application looks identical in both surfaces.
+- **Pointer support.** Rows highlight under the pointer and activate on a left click
+  (KRunner's primary interaction, previously missing entirely: the list could be seen
+  but not clicked). A middle click runs a row's secondary action directly (copy path,
+  run in terminal) without arming it first.
+- **Down on an empty query shows the defaults** the engine already computed — your
+  most-used applications, places and the syntax tips — exactly as KRunner reveals
+  recent entities there, instead of leaving a dead list under the input line.
+
+### Fixed
+- The keyboard selection no longer walks below the fold: `View.ensureVisible()` scrolls
+  the list so the highlighted row stays in view (`rowStride` = row height + list spacing).
+- The status line says "Searching…" while an async source (fd, hunspell, qalc) is still
+  answering, instead of claiming "No matches" and then contradicting itself.
+- File and place rows no longer draw `file:///` (the root directory) as their icon.
+
+### Changed
+- `iconKind()` now distinguishes three cases — `image` (a path/URL), `name` (a
+  freedesktop icon name for the shell to resolve) and `glyph` (a printable character) —
+  instead of treating every non-path as a letter.
+
 ## [0.5.0] — configurability and dictionary
 
 ### Added

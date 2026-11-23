@@ -32,11 +32,50 @@ test('stepIndex wraps in both directions (row actions)', () => {
   assert.equal(View.stepIndex(0, 0, 1), 0);
 });
 
-test('iconKind separates a path from an icon name', () => {
+test('iconKind separates a path, a themed name and a glyph', () => {
   assert.equal(View.iconKind('/usr/share/icons/x.png'), 'image');
-  assert.equal(View.iconKind('firefox'), 'glyph');
+  assert.equal(View.iconKind('file:///tmp/x.png'), 'image');
+  assert.equal(View.iconKind('image://icon/x'), 'image');
+  // A .desktop Icon= value is a NAME the shell's icon lookup resolves; drawing it
+  // as a file leaves a blank box, which is what the launcher used to do.
+  assert.equal(View.iconKind('firefox'), 'name');
+  assert.equal(View.iconKind('text-x-generic'), 'name');
+  assert.equal(View.iconKind('org.kde.kate'), 'name');
+  // Category glyphs stay glyphs: one character, or not a name at all.
+  assert.equal(View.iconKind('W'), 'glyph');
+  assert.equal(View.iconKind('>'), 'glyph');
+  assert.equal(View.iconKind('?'), 'glyph');
+  assert.equal(View.iconKind('*'), 'glyph');
   assert.equal(View.iconKind(''), 'glyph');
   assert.equal(View.iconKind(null), 'glyph');
+  assert.equal(View.iconKind('two words'), 'glyph');
+});
+
+test('ensureVisible only scrolls when the selection leaves the viewport', () => {
+  // rows are 40px tall, the list shows 120px (three rows), scrolled to the top
+  assert.equal(View.ensureVisible(0, 40, 120, 0), 0);
+  assert.equal(View.ensureVisible(2, 40, 120, 0), 0);      // last visible row: no move
+  assert.equal(View.ensureVisible(3, 40, 120, 0), 40);     // one past the fold
+  assert.equal(View.ensureVisible(5, 40, 120, 40), 120);   // walk down, follow
+  assert.equal(View.ensureVisible(1, 40, 120, 120), 40);   // walked back up
+  assert.equal(View.ensureVisible(1, 40, 120, 80), 40);    // rows 0-1 are above: align top
+  assert.equal(View.ensureVisible(0, 40, 120, 20), 0);     // partially above: align top
+});
+
+test('ensureVisible is a no-op without a usable stride or viewport', () => {
+  assert.equal(View.ensureVisible(4, 0, 120, 10), 10);
+  assert.equal(View.ensureVisible(4, 40, 0, 10), 10);
+  assert.equal(View.ensureVisible(4, -40, 120, 10), 10);
+  assert.equal(View.ensureVisible(4, 40, 120, undefined), 80);   // no contentY reads as 0
+});
+
+test('statusText admits it is still searching instead of claiming no matches', () => {
+  assert.equal(View.statusText(0, true), 'Searching…');
+  assert.equal(View.statusText(0, false), 'No matches');
+  assert.equal(View.statusText(1, false), '1 result');
+  assert.equal(View.statusText(1, true), '1 result');   // a hit is a hit, even while more arrive
+  assert.equal(View.statusText(7, false), '7 results');
+  assert.equal(View.statusText(undefined, false), 'No matches');
 });
 
 test('remember bounds the cache and drops the oldest, keeping the newest', () => {

@@ -105,7 +105,8 @@ Legend — **Have** shipped · **Partial** exists but diverges/incomplete · **G
 ### UX / interaction parity
 | # | KRunner behaviour | State | Note |
 |---|-------------------|-------|------|
-| 45 | Tab/Ctrl+J, Shift+Tab/Ctrl+K move results | **Partial** | arrows + Tab(actions); add Ctrl+J/K |
+| 45 | Tab/Ctrl+J, Shift+Tab/Ctrl+K move results | **Have** | Tab / Shift+Tab / Ctrl+J / Ctrl+K (`Runner.qml`) |
+| 51 | Left click activates a result; hover shows what a click would hit | **Have** | 0.6.0: row `MouseArea` (hover + click), middle click runs the secondary action |
 | 46 | Arrow keys move between a result's options | **Partial** | Tab cycles actions (0.3.0) |
 | 47 | Runner/category filter (`app:foo`, `win:foo`) | **Gap** | needs a `:` prefix in `query.js` |
 | 48 | `?` full syntax help for every runner | **Partial** | tips row exists; not the full catalogue |

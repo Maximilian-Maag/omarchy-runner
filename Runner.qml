@@ -77,9 +77,14 @@ Item {
   property int pendingSpellToken: 0
 
   // KRunner-style surface: a single input line until there is something to show,
-  // then the result list blends in.
+  // then the result list blends in. KRunner keeps the empty surface bare too, but
+  // pressing Down there reveals what you used lately — so `showDefaults` turns on
+  // the defaults the engine already computes (most-used applications, places and
+  // the syntax tips) instead of leaving a dead list.
   readonly property bool querying: filterText !== ""
-  readonly property bool showResults: querying && rows.length > 0
+  property bool showDefaults: false
+  readonly property bool listShown: querying || showDefaults
+  readonly property bool showResults: listShown && rows.length > 0
 
   // qalc answers inputs beyond plain arithmetic (units/currency/symbolic); the
   // result arrives async and is fed back through ctx.calcResult.
@@ -108,7 +113,30 @@ Item {
   property int cardWidth: Math.min(Style.space(560), panel.width - Style.gapsOut * 2)
   // The result list never grows past this, so the card cannot run off-screen.
   readonly property int maxListHeight: Math.round(panel.height * 0.6)
-  property int rowHeight: Math.max(Style.space(40), Style.font.title + Style.spacing.controlPaddingY * 2 + Style.space(6))
+  property int rowHeight: Math.max(Style.space(44), Style.font.iconLarge + Style.spacing.controlPaddingY * 2 + Style.space(6))
+  // Row height plus the list spacing: the distance the selection travels per step,
+  // which is what scrolling a row into view has to work with.
+  readonly property int rowStride: rowHeight + Style.spacing.md
+  // True while an async source (fd, hunspell, qalc) is still answering, so the
+  // status line says "Searching…" instead of claiming there are no matches.
+  readonly property bool searching: fdProc.running || spellProc.running || calcProc.running
+
+  // Which image (if any) a row's icon draws: a path or URL as-is, a freedesktop
+  // name resolved through the shell's own app library (the same lookup the menu
+  // uses, so an app looks identical in both), or "" for a text glyph.
+  function iconSource(row) {
+    if (!row) return ""
+    var kind = View.iconKind(row.icon)
+    if (kind === "image") {
+      var v = String(row.icon)
+      return (v.indexOf("file://") === 0 || v.indexOf("image://") === 0) ? v : "file://" + v
+    }
+    if (kind === "name") {
+      var lib = shell ? shell.appLibrary : null
+      if (lib && typeof lib.iconSource === "function") return String(lib.iconSource(row.icon))
+    }
+    return ""
+  }
 
   function open(payloadJson) {
     var payload = ({})
@@ -117,6 +145,7 @@ Item {
     else filterText = ""
     selectedIndex = 0
     actionIndex = 0
+    showDefaults = false
     fileHits = []
     opened = true
     reloadContext()
@@ -167,6 +196,9 @@ Item {
     })
     if (selectedIndex >= rows.length) selectedIndex = Math.max(0, rows.length - 1)
     actionIndex = 0
+    // The new rows change the content height, so scroll the selection into view
+    // once the list has laid out (callLater, not now: the height is still stale).
+    Qt.callLater(root.revealSelection)
   }
 
   // Files come from fd asynchronously, and only when the query is actually a
@@ -249,8 +281,22 @@ Item {
   }
 
   function move(delta) {
+    // Down on an empty query reveals the defaults, exactly as KRunner does.
+    if (!listShown && delta > 0) {
+      showDefaults = true
+      rebuild()
+      selectedIndex = 0
+      return
+    }
     selectedIndex = View.clampIndex(selectedIndex, rows.length, delta)
     actionIndex = 0
+    revealSelection()
+  }
+
+  // Keep the selected row inside the viewport: without this the highlight walks
+  // below the fold and the launcher looks like it dropped the selection.
+  function revealSelection() {
+    resultsFlick.contentY = View.ensureVisible(selectedIndex, rowStride, resultsFlick.height, resultsFlick.contentY)
   }
 
   function rowActionCount() {
@@ -408,6 +454,7 @@ Item {
             root.filterText = text
             root.selectedIndex = 0
             root.actionIndex = 0
+            root.showDefaults = false
             root.rebuild()
             root.scheduleFileSearch()
             root.scheduleSpellSearch()
@@ -437,13 +484,13 @@ Item {
         Flickable {
           id: resultsFlick
           width: parent.width
-          height: root.querying ? Math.min(resultsColumn.implicitHeight, root.maxListHeight) : 0
+          height: root.listShown ? Math.min(resultsColumn.implicitHeight, root.maxListHeight) : 0
           contentHeight: resultsColumn.implicitHeight
           clip: true
           interactive: contentHeight > height
           boundsBehavior: Flickable.StopAtBounds
-          visible: root.querying || opacity > 0
-          opacity: root.querying ? 1 : 0
+          visible: root.listShown || opacity > 0
+          opacity: root.listShown ? 1 : 0
           Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
           Column {
@@ -461,24 +508,61 @@ Item {
             radius: Style.cornerRadius
             color: index === root.selectedIndex ? Color.menu.selectedBackground : "transparent"
 
+            // KRunner activates on a left click and shows which row a click would
+            // hit; without this the pointer could see the list but never use it.
+            Rectangle {
+              anchors.fill: parent
+              radius: parent.radius
+              z: -1
+              visible: rowMouse.containsMouse && index !== root.selectedIndex
+              color: Color.menu.selectedBackground
+              opacity: 0.5
+            }
+
+            MouseArea {
+              id: rowMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+              // Middle-click runs the row's last action (copy path, run in
+              // terminal) without arming it first — the KRunner muscle memory for
+              // "secondary action".
+              onClicked: function(mouse) {
+                if (mouse.button === Qt.MiddleButton) {
+                  var last = modelData.actions && modelData.actions.length > 1 ? modelData.actions.length - 1 : 0
+                  root.selectedIndex = index
+                  root.actionIndex = last
+                } else {
+                  root.selectedIndex = index
+                  root.actionIndex = 0
+                }
+                root.activate(modelData)
+              }
+            }
+
+            // Real icons come from the shell's app library (the same lookup the
+            // menu uses), so an application looks the same in both surfaces. A row
+            // whose icon is a glyph ("L" for lock, "?" for help) still prints it.
             Item {
               id: iconBox
-              width: Style.font.title
-              height: Style.font.title
+              width: Style.font.iconLarge
+              height: Style.font.iconLarge
               anchors.left: parent.left
               anchors.leftMargin: Style.space(10)
               anchors.verticalCenter: parent.verticalCenter
 
               Image {
+                id: rowIcon
                 anchors.fill: parent
-                visible: View.iconKind(modelData.icon) === "image"
-                source: visible ? ("file://" + modelData.icon) : ""
+                visible: source !== ""
+                source: root.iconSource(modelData)
                 fillMode: Image.PreserveAspectFit
-                sourceSize.height: Style.font.title
+                sourceSize.height: Style.font.iconLarge
+                asynchronous: true
               }
               Text {
                 anchors.centerIn: parent
-                visible: View.iconKind(modelData.icon) !== "image"
+                visible: rowIcon.source === ""
                 text: modelData.title.length > 0 ? modelData.title.charAt(0).toUpperCase() : "•"
                 color: index === root.selectedIndex ? root.accent : Color.muted
                 font.family: Style.font.family
@@ -527,8 +611,8 @@ Item {
             Text {
               width: parent.width
               textFormat: Text.PlainText
-              visible: root.querying
-              text: root.rows.length === 0 ? "No matches" : root.rows.length + " result(s)"
+              visible: root.listShown
+              text: View.statusText(root.rows.length, root.searching)
               color: Color.muted
               font.family: Style.font.family
               font.pixelSize: Style.font.caption

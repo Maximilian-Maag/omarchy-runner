@@ -140,6 +140,7 @@ test('places map to open actions and serve as defaults', () => {
   assert.equal(out[0].actions[0].type, 'open');
   assert.equal(out[0].actions[0].value, '/home/u');
   assert.equal(out[0].title, 'Home');        // label wins over path
+  assert.equal(out[0].icon, 'folder');       // resolvable name, not a path or a letter
   assert.equal(Places.defaults(ctx).length, 1);
   assert.deepEqual(Places.query('x', {}), []);
 });
