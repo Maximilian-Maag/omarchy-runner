@@ -47,6 +47,7 @@ import "lib/runners/kill.js" as Kill
 import "lib/runners/man.js" as Man
 import "lib/runners/devices.js" as Devices
 import "lib/runners/dictionary.js" as Dictionary
+import "lib/runners/command.js" as Command
 import "lib/config.js" as Config
 
 Item {
@@ -186,7 +187,7 @@ Item {
   }
 
   // Every runner the view knows; the enabled subset honours the config.
-  readonly property var allRunners: [Apps, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man, Devices, Dictionary]
+  readonly property var allRunners: [Apps, Command, Calc, Web, Windows, Sessions, Places, Files, Bookmarks, Commands, Help, DateTime, Unicode, Env, Spell, Media, Workspaces, Tmux, Contacts, History, Recent, Calendar, Settings, Systemd, Packages, Kill, Man, Devices, Dictionary]
   readonly property var enabledRunners: allRunners.filter(function (r) { return Config.isEnabled(config, r.id) })
 
   function rebuild() {
@@ -312,6 +313,14 @@ Item {
 
   function cycleAction(delta) {
     actionIndex = View.stepIndex(actionIndex, rowActionCount(), delta)
+  }
+
+  // KRunner's arrows step a result's options when it has any; on a row with a
+  // single action there is nothing to step through, so they move the list instead
+  // of doing nothing.
+  function arrow(delta) {
+    if (View.arrowTarget(rowActionCount()) === "action") cycleAction(delta)
+    else move(delta)
   }
 
   function recordUsage(id) {
@@ -470,13 +479,17 @@ Item {
             var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
             var shift = (event.modifiers & Qt.ShiftModifier) !== 0
             if (event.key === Qt.Key_Escape) { root.close(); event.accepted = true }
-            else if (event.key === Qt.Key_Up || (ctrl && event.key === Qt.Key_K)) { root.move(-1); event.accepted = true }
-            else if (event.key === Qt.Key_Down || (ctrl && event.key === Qt.Key_J)) { root.move(1); event.accepted = true }
+            // KRunner: Tab / Ctrl+J and Shift+Tab / Ctrl+K move between results,
+            // the arrows move between a result's options.
+            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { root.move(shift || event.key === Qt.Key_Backtab ? -1 : 1); event.accepted = true }
+            else if (ctrl && event.key === Qt.Key_J) { root.move(1); event.accepted = true }
+            else if (ctrl && event.key === Qt.Key_K) { root.move(-1); event.accepted = true }
             else if (event.key === Qt.Key_PageUp) { root.move(-6); event.accepted = true }
             else if (event.key === Qt.Key_PageDown) { root.move(6); event.accepted = true }
-            // Tab / Shift+Tab (and Ctrl+J/K) move between results, as in KRunner.
-            else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { root.move(shift || event.key === Qt.Key_Backtab ? -1 : 1); event.accepted = true }
-            // Left / Right cycle the selected row's actions.
+            else if (event.key === Qt.Key_Up) { root.arrow(-1); event.accepted = true }
+            else if (event.key === Qt.Key_Down) { root.arrow(1); event.accepted = true }
+            // Left / Right cycle the selected row's actions too (an alias KRunner
+            // does not have, kept because it was the original binding here).
             else if (event.key === Qt.Key_Left) { root.cycleAction(-1); event.accepted = true }
             else if (event.key === Qt.Key_Right) { root.cycleAction(1); event.accepted = true }
             else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && root.showResults) {

@@ -6,6 +6,50 @@ const Web = require('../../lib/runners/web.js');
 const Windows = require('../../lib/runners/windows.js');
 const Sessions = require('../../lib/runners/sessions.js');
 const Places = require('../../lib/runners/places.js');
+const Command = require('../../lib/runners/command.js');
+
+// ── command (a bare executable runs, as in KRunner) ─────────────────────
+test('an exact command on $PATH becomes a run row with a terminal action', () => {
+  const ctx = { executables: ['htop', 'ls', 'make'] };
+  const out = Command.query('htop', ctx);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, 'run:htop');
+  assert.equal(out[0].title, 'htop');
+  assert.equal(out[0].category, 'Command');
+  assert.deepEqual(out[0].actions.map((a) => a.type), ['command', 'terminal']);
+  assert.equal(out[0].actions[1].value, 'htop');
+});
+
+test('a command with arguments keeps the whole line', () => {
+  const ctx = { executables: ['ls'] };
+  const out = Command.query('ls ~/Dokumente', ctx);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].title, 'ls ~/Dokumente');
+  assert.equal(out[0].actions[0].value, 'ls ~/Dokumente');
+  assert.equal(out[0].matchText, 'ls ~/Dokumente');   // the whole line is the match
+});
+
+test('a partial command name is not a command (KRunner offers no completion)', () => {
+  assert.deepEqual(Command.query('hto', { executables: ['htop'] }), []);
+  assert.deepEqual(Command.query('', { executables: ['htop'] }), []);
+  assert.deepEqual(Command.query('htop', {}), []);
+  assert.deepEqual(Command.query('htop', { executables: 'htop' }), []);   // not an array
+});
+
+test('shell syntax belongs to ">" mode, not to a bare query', () => {
+  const ctx = { executables: ['ls', 'echo'] };
+  for (const q of ['ls | wc -l', 'echo hi; rm -rf /', 'ls > out', 'echo $HOME', 'ls `pwd`', 'ls && echo']) {
+    assert.deepEqual(Command.query(q, ctx), [], q);
+  }
+});
+
+test('a path is opened by places, never run by the command runner', () => {
+  assert.equal(Command.executable('./script.sh', ['./script.sh']), false);
+  assert.equal(Command.executable('/usr/bin/htop', ['htop']), false);
+  assert.equal(Command.executable('htop', ['htop']), true);
+  assert.equal(Command.executable('constructor', ['htop']), false);
+  assert.equal(Command.executable(null, ['htop']), false);
+});
 
 // ── applications ────────────────────────────────────────────────────────
 test('applications map desktop entries to launch candidates', () => {

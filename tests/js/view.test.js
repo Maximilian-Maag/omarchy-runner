@@ -32,6 +32,14 @@ test('stepIndex wraps in both directions (row actions)', () => {
   assert.equal(View.stepIndex(0, 0, 1), 0);
 });
 
+test('arrowTarget steps actions when there are any, else moves the list', () => {
+  assert.equal(View.arrowTarget(2), 'action');
+  assert.equal(View.arrowTarget(3), 'action');
+  assert.equal(View.arrowTarget(1), 'row');     // single action: no dead key
+  assert.equal(View.arrowTarget(0), 'row');
+  assert.equal(View.arrowTarget(undefined), 'row');
+});
+
 test('iconKind separates a path, a themed name and a glyph', () => {
   assert.equal(View.iconKind('/usr/share/icons/x.png'), 'image');
   assert.equal(View.iconKind('file:///tmp/x.png'), 'image');
