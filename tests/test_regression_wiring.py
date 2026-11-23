@@ -96,6 +96,15 @@ class Wiring(unittest.TestCase):
         self.assertIn("View.statusText(root.rows.length, root.searching)", QML)
         self.assertNotIn('" result(s)"', QML)
 
+    def test_open_resets_the_input_box_not_just_the_filter_text(self):
+        # The TextField is what the user sees and what emits onTextChanged. Clearing
+        # only `filterText` reopened the launcher with the previous query still in the
+        # box (and swallowed `initialQuery`), so both must be set from the same value.
+        body = QML.split("function open(", 1)[1].split("function close(", 1)[0]
+        self.assertIn("var initial = payload.initialQuery", body)
+        self.assertIn("field.text = initial", body)
+        self.assertIn("filterText = initial", body)
+
     def test_env_runner_is_reachable_through_calculator_mode(self):
         # The parser consumes the "=" prefix, so the env runner must match the
         # bare name and the engine must consult it in "=" mode. A regression here
