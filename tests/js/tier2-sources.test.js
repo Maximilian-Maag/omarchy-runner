@@ -80,6 +80,9 @@ test('files runner turns hits into candidates with a ~ path', () => {
   assert.equal(out[1].subtitle, '/etc/hosts');
   assert.equal(out[0].actions[0].type, 'open');
   assert.equal(out[0].actions[0].value, '/tmp/u/Documents/report.pdf');
+  // A themed icon NAME, not "/": the view resolves names through the shell's app
+  // library, and a bare "/" drew the root directory (an invisible image).
+  assert.equal(out[0].icon, 'text-x-generic');
 });
 
 test('files runner tolerates a missing context and blank hits', () => {

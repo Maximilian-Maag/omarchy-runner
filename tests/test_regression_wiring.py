@@ -71,6 +71,31 @@ class Wiring(unittest.TestCase):
         self.assertNotRegex(QML, r"fileCache\s*\[")
         self.assertIn("View.cached(fileCache, filterText)", QML)
 
+    def test_rows_are_clickable_and_show_a_hover(self):
+        # A list the pointer can see but not use is a regression no engine test can
+        # catch: KRunner activates a result on a left click.
+        rows = QML.split("delegate: Rectangle {", 1)
+        self.assertEqual(len(rows), 2, "the result list must have a row delegate")
+        delegate = rows[1]
+        self.assertIn("hoverEnabled: true", delegate)
+        self.assertIn("onClicked:", delegate)
+        self.assertIn("root.activate(modelData)", delegate)
+
+    def test_the_view_resolves_icon_names_through_the_shell_app_library(self):
+        # .desktop icons are NAMES. Drawing one as a path leaves a blank box, which
+        # is what the launcher did before; the shell's own lookup is the fix.
+        self.assertIn("shell.appLibrary", QML)
+        self.assertIn("typeof lib.iconSource === \"function\"", QML)
+        self.assertIn("View.iconKind(row.icon)", QML)
+
+    def test_the_view_keeps_the_selection_in_view(self):
+        self.assertIn("View.ensureVisible(selectedIndex, rowStride,", QML)
+        self.assertIn("Qt.callLater(root.revealSelection)", QML)
+
+    def test_the_status_line_does_not_claim_no_matches_while_searching(self):
+        self.assertIn("View.statusText(root.rows.length, root.searching)", QML)
+        self.assertNotIn('" result(s)"', QML)
+
     def test_env_runner_is_reachable_through_calculator_mode(self):
         # The parser consumes the "=" prefix, so the env runner must match the
         # bare name and the engine must consult it in "=" mode. A regression here
