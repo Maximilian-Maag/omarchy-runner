@@ -33,7 +33,7 @@ Legend — **Have** shipped · **Partial** exists but diverges/incomplete · **G
 ### Command line
 | # | KRunner feature | State | Omarchy equivalent / note |
 |---|-----------------|-------|---------------------------|
-| 5 | Run shell command | **Partial** | `>`/`=` prefix today; KRunner runs *any* input that is a command. `=` must mean calculator in KRunner (see §2.B) |
+| 5 | Run shell command | **Have** | `>` prefix for any shell line; 0.7.0 runs an exact `$PATH` name typed on its own (`command.js`), never a partial name and never shell syntax |
 | 6 | Command result action: "run in terminal" | **Gap** | `uwsm-app -- xdg-terminal-exec -- sh -c …` |
 | 7 | Command result action: "run as other user" | **N/A** | needs a password prompt; biometric policy forbids |
 | 8 | Man page (`#cmd`, `man:/cmd`) | **Gap** | render `man` output / open `man:` in browser |
@@ -107,7 +107,7 @@ Legend — **Have** shipped · **Partial** exists but diverges/incomplete · **G
 |---|-------------------|-------|------|
 | 45 | Tab/Ctrl+J, Shift+Tab/Ctrl+K move results | **Have** | Tab / Shift+Tab / Ctrl+J / Ctrl+K (`Runner.qml`) |
 | 51 | Left click activates a result; hover shows what a click would hit | **Have** | 0.6.0: row `MouseArea` (hover + click), middle click runs the secondary action |
-| 46 | Arrow keys move between a result's options | **Partial** | Tab cycles actions (0.3.0) |
+| 46 | Arrow keys move between a result's options | **Have** | 0.7.0: Up/Down step the options, Tab/Ctrl+J/K move the list; a single-action row falls back to the list (deliberate: otherwise the arrows are dead on almost every app) |
 | 47 | Runner/category filter (`app:foo`, `win:foo`) | **Gap** | needs a `:` prefix in `query.js` |
 | 48 | `?` full syntax help for every runner | **Partial** | tips row exists; not the full catalogue |
 | 49 | Single-runner mode + pre-seeded shortcuts | **Gap** | optional |

@@ -5,6 +5,7 @@ const Engine = require('../../lib/engine.js');
 const Query = require('../../lib/query.js');
 const Fuzzy = require('../../lib/fuzzy.js');
 const Frecency = require('../../lib/frecency.js');
+const Command = require('../../lib/runners/command.js');
 
 function runner(id, cands) {
   return { id: id, title: id, query: () => cands };
@@ -267,6 +268,19 @@ test('calculator mode also consults the environment runner', () => {
   const env = { id: 'env', title: 'Environment', query: (t) => [{ id: 'env:' + t, title: '/home/u', score: 700, category: 'Environment' }] };
   const rows = Engine.run({ query: Query.parse('=HOME'), fuzzy: Fuzzy, runners: [calc, env], ctx: {} });
   assert.deepEqual(rows.map(r => r.id), ['env:HOME']);
+});
+
+test('a command with arguments survives the engine scoring', () => {
+  // The command row used to be scored on the command NAME alone, so "ls ~/x"
+  // scored 0 (the fuzzy scorer needs every query character in the target) and the
+  // engine dropped the row before the exact-title bonus could apply. Pin it end to
+  // end: the second word must not make the row disappear.
+  const rows = Engine.run({
+    query: Query.parse('ls ~/Dokumente'), fuzzy: Fuzzy,
+    runners: [Command], ctx: { executables: ['ls'] }
+  });
+  assert.deepEqual(rows.map(r => r.id), ['run:ls ~/Dokumente']);
+  assert.deepEqual(rows[0].actions.map(a => a.type), ['command', 'terminal']);
 });
 
 test('calculator mode prefers the calculator when the input is math', () => {

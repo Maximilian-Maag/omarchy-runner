@@ -3,6 +3,24 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.7.0] — run a command, and KRunner's key map
+
+### Added
+- **A command typed on its own runs.** KRunner runs shell commands "including starting
+  binaries" without a prefix; `htop` now yields a `Run htop` row (with `Run in terminal`
+  as its second action) as well as the fuzzy application matches. The row appears only
+  for an exact `$PATH` name — a partial name or anything containing shell syntax
+  (`; | > $ \` ( )`) is left to the explicit `>` mode, so a stray `;` typed while
+  searching can never execute. New `command` runner (`lib/runners/command.js`), fed by
+  the `$PATH` scan the context CLI now ships as `executables`.
+
+### Changed
+- **Key map matches KRunner's.** Tab / Shift+Tab / Ctrl+J / Ctrl+K move between results;
+  the arrow keys step the selected result's options. Because a row with a single action
+  has nothing to step through, the arrows fall back to moving the list there
+  (`View.arrowTarget`) instead of dead-ending on almost every application row.
+  Left / Right still cycle actions as an alias.
+
 ## [0.6.1]
 
 ### Fixed

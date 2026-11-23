@@ -20,6 +20,7 @@
 //   OMARCHY_RUNNER_UNITS_TEXT     inline "systemctl --user list-units" output
 //   OMARCHY_RUNNER_MENU_FILE      omarchy-menu.jsonc (for settings routes)
 //   OMARCHY_RUNNER_DEVICES_JSON   inline `lsblk -J` output (for devices)
+//   OMARCHY_RUNNER_EXECUTABLES    colon-separated command names (for the command runner)
 //   OMARCHY_RUNNER_CONFIG_FILE    user config JSON (default ~/.config/omarchy-runner/config.json)
 // Otherwise it reads the real XDG dirs and shells out to `hyprctl clients -j`.
 //
@@ -312,6 +313,32 @@ function usage() {
   return o;
 }
 
+// The commands on $PATH, for the command runner: a name typed on its own runs as a
+// shell command, as in KRunner. Only real executable files are listed (a directory
+// in $PATH is not a command), deduplicated on first sight and sorted so the JSON is
+// stable. Scanned once per launcher open — measured at a few milliseconds.
+function executables() {
+  if (process.env.OMARCHY_RUNNER_EXECUTABLES != null) {
+    return String(process.env.OMARCHY_RUNNER_EXECUTABLES).split(/[\n:]/).filter(Boolean);
+  }
+  const seen = Object.create(null);
+  const out = [];
+  for (const dir of String(process.env.PATH || '').split(':')) {
+    if (!dir) continue;
+    let names;
+    try { names = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const name of names) {
+      if (seen[name]) continue;
+      let st;
+      try { st = fs.statSync(path.join(dir, name)); } catch (e) { continue; }
+      if (!st.isFile() || !(st.mode & 0o111)) continue;
+      seen[name] = true;
+      out.push(name);
+    }
+  }
+  return out.sort();
+}
+
 // The environment, for the "=VAR" runner. Overridable for tests.
 function envMap() {
   if (process.env.OMARCHY_RUNNER_ENV_JSON) {
@@ -337,6 +364,7 @@ process.stdout.write(JSON.stringify({
   units: units(),
   menu: menuRoutes(),
   devices: devices(),
+  executables: executables(),
   searchengines: searchengines(),
   usage: usage(),
   env: envMap(),

@@ -92,6 +92,21 @@ class Wiring(unittest.TestCase):
         self.assertIn("View.ensureVisible(selectedIndex, rowStride,", QML)
         self.assertIn("Qt.callLater(root.revealSelection)", QML)
 
+    def test_the_bare_command_runner_is_registered(self):
+        # A module that is imported but never listed is invisible: the engine only
+        # asks the runners the view hands it.
+        match = re.search(r"allRunners:\s*\[([^\]]*)\]", QML)
+        self.assertIn("Command", match.group(1))
+
+    def test_arrow_keys_step_the_selection_options_and_tab_moves_the_list(self):
+        # KRunner's key map: Tab / Ctrl+J / Shift+Tab / Ctrl+K move the list, the
+        # arrows step the selected row's options (falling back when it has one).
+        self.assertIn("root.arrow(-1)", QML)
+        self.assertIn("root.arrow(1)", QML)
+        self.assertIn("ctrl && event.key === Qt.Key_J) { root.move(1)", QML)
+        self.assertIn("ctrl && event.key === Qt.Key_K) { root.move(-1)", QML)
+        self.assertIn("View.arrowTarget(rowActionCount())", QML)
+
     def test_the_status_line_does_not_claim_no_matches_while_searching(self):
         self.assertIn("View.statusText(root.rows.length, root.searching)", QML)
         self.assertNotIn('" result(s)"', QML)

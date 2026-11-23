@@ -52,6 +52,9 @@ class ContextPipeline(unittest.TestCase):
             "OMARCHY_RUNNER_UNITS_TEXT": "",
             "OMARCHY_RUNNER_CALENDAR_TEXT": "No upcoming events.",
             "OMARCHY_RUNNER_MENU_FILE": str(pathlib.Path(self.tmp.name) / "menu.jsonc"),
+            # A fixed $PATH command list: the real machine's would make this
+            # nondeterministic (and slow, at a few thousand stat() calls).
+            "OMARCHY_RUNNER_EXECUTABLES": "firefox:htop:ls",
         })
         if searchengines_env is not None:
             env["OMARCHY_RUNNER_SEARCHENGINES"] = searchengines_env
@@ -74,6 +77,7 @@ class ContextPipeline(unittest.TestCase):
         self.assertEqual(len(ctx["windows"]), 1)
         self.assertTrue(any(p["label"] == "Downloads" for p in ctx["places"]))
         self.assertEqual(ctx["searchengines"]["g"], "https://g/?q={}")
+        self.assertIn("htop", ctx["executables"])           # $PATH scan reached the view
 
     def test_searchengines_are_read_from_qutebrowser_config(self):
         # Without the env override, the engines must come from the user's own
@@ -101,6 +105,22 @@ class ContextPipeline(unittest.TestCase):
         ctx = self._parse(json.dumps(self._run_cli()))
         rows = engine("fire", ctx)
         self.assertEqual([r["id"] for r in rows], ["app:firefox"])
+
+    def test_a_bare_executable_becomes_a_run_row(self):
+        # KRunner runs a command typed on its own; the row must carry both the
+        # plain run and the terminal action.
+        ctx = self._parse(json.dumps(self._run_cli()))
+        rows = engine("htop", ctx)
+        self.assertEqual([r["id"] for r in rows][0], "run:htop")
+        self.assertEqual([a["type"] for a in rows[0]["actions"]], ["command", "terminal"])
+
+    def test_a_query_that_is_not_a_command_is_not_run(self):
+        # Fuzzy hits from other runners are fine; what must never appear is a run
+        # row for a partial name or for shell syntax.
+        ctx = self._parse(json.dumps(self._run_cli()))
+        for query in ("hto", "htop | wc -l", "htop; rm -rf /"):
+            runs = [r["id"] for r in engine(query, ctx) if r["id"].startswith("run:")]
+            self.assertEqual(runs, [], query)
 
     def test_window_from_the_cli_is_focusable(self):
         ctx = self._parse(json.dumps(self._run_cli()))

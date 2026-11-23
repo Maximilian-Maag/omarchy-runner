@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "Maximilian-Maag.runner",
   "name": "Runner",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "author": "Maximilian-Maag",
   "license": "MIT",
   "description": "A KRunner-style command launcher for the Omarchy shell: ALT+SPACE opens a centered, theme-following search box that fuzzy-matches applications, calculations, files, bookmarks, windows, sessions, web searches and plugin commands.",
@@ -33,7 +33,8 @@
       "'>' runs a shell command and '=' calculates; '?' shows the syntax help",
       "Runner filter: prefix a query with a runner (app: win: file: web: place: session: bookmark: plugin:) to search just that source",
       "Rows show real icons through the shell's app library, highlight under the pointer and activate on a left click",
-      "Tab / Shift+Tab / Ctrl+J / Ctrl+K move between results; Left / Right cycle a row's actions",
+      "A command typed on its own (htop, ls ~/Dokumente) runs as a shell command, as in KRunner",
+      "Tab / Shift+Tab / Ctrl+J / Ctrl+K move between results; arrows step a row's actions",
       "Web search accepts both 'g text' and the KRunner 'g:text' form",
       "Pure-JS engine with unit/regression/integration/shell/js/e2e tests and 100% mutation kill rate"
     ],
