@@ -5,9 +5,9 @@ centered, theme-following search box that fuzzy-matches across *runners*
 (applications, calculations, files, windows, sessions, web search, plugin
 commands). `SUPER+SPACE` remains the Omarchy menu.
 
-Plugin id: `Maximilian-Maag.runner`
+Plugin id: `maximilian-maag.runner`
 Repo: `omarchy-runner`
-Keybind: `ALT + SPACE` → `omarchy-shell shell toggle Maximilian-Maag.runner '{}'`
+Keybind: `ALT + SPACE` → `omarchy-shell shell toggle maximilian-maag.runner '{}'`
 
 ---
 
@@ -30,7 +30,7 @@ These were verified, not assumed — the whole design rests on them.
   (`Color`, `Style`, `Border`, `Util`) and `import qs.Ui` (`BorderSurface`,
   `TextField`, `Button`, `PopupCard`, `KeyboardPanel`, …).
 - **A third-party plugin CAN import `qs.Ui` / `qs.Commons`.** Confirmed by
-  the scaffold: a plugin at `~/.config/omarchy/plugins/Maximilian-Maag.runner/`
+  the scaffold: a plugin at `~/.config/omarchy/plugins/maximilian-maag.runner/`
   rendered a centered card using `BorderSurface` with the applied theme's
   accent border and menu background. This is the linchpin — it means
   "match the menu style" is *reuse*, not reimplementation, and the launcher
@@ -151,7 +151,7 @@ omarchy-runner/
 2. Scope: Tier 1 + the rest (Tier 2 integrations planned from the start).
 3. Calculator: add libqalculate (`omarchy pkg add libqalculate`, biometric-gated).
 4. File search: `fd`, limited to `$HOME`.
-5. Name: `omarchy-runner` / `Maximilian-Maag.runner`.
+5. Name: `omarchy-runner` / `maximilian-maag.runner`.
 
 ## 7. Open / risks
 

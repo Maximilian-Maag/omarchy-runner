@@ -31,7 +31,7 @@ check_alive() {  # check_alive <name> <path>
   if [ -e "$2" ]; then ok "$1"; else bad "$1 ($2 was removed)"; fi
 }
 
-DEST="$XDG_CONFIG_HOME/omarchy/plugins/Maximilian-Maag.runner"
+DEST="$XDG_CONFIG_HOME/omarchy/plugins/maximilian-maag.runner"
 BIND="$XDG_CONFIG_HOME/hypr/runner-bindings.lua"
 MAIN="$XDG_CONFIG_HOME/hypr/hyprland.lua"
 run() { bash "$ROOT/install.sh" "$@"; }
@@ -61,7 +61,7 @@ for name in $(grep -rhoE 'bin/[A-Za-z0-9._-]+' "$ROOT/Runner.qml" "$ROOT/lib" | 
 done
 if [ "$missing" -eq 0 ]; then ok 'every bin/ path referenced by the sources is installed'; else fail=1; fi
 
-if grep -q 'ALT + SPACE' "$BIND" && grep -q 'Maximilian-Maag.runner' "$BIND"; then
+if grep -q 'ALT + SPACE' "$BIND" && grep -q 'maximilian-maag.runner' "$BIND"; then
   ok 'keybinding fragment'
 else
   bad 'keybinding fragment'
@@ -144,5 +144,46 @@ out="$(run --uninstall 2>&1)"
 check 'a config without our line is left byte-identical' "$before" \
   "$(sha256sum "$MAIN" | cut -d' ' -f1)"
 if printf '%s' "$out" | grep -q 'took the require line'; then bad 'nothing is claimed about removing a line that was not there'; else ok 'nothing is claimed about removing a line that was not there'; fi
+
+# ── the rename ───────────────────────────────────────────────────────────────
+# The plugin shipped as `Maximilian-Maag.runner` before the marketplace listing,
+# which requires lowercase ids. An upgrade must move the install rather than sit
+# beside it: the old tree goes, the new one lands, and the shell state names the
+# new id, or the widget silently drops out of a working bar.
+OLD_DEST="$XDG_CONFIG_HOME/omarchy/plugins/Maximilian-Maag.runner"
+STATE="$XDG_CONFIG_HOME/omarchy/shell.json"
+printf '=== upgrading an install that predates the rename ===\n'
+mkdir -p "$OLD_DEST" "$XDG_CONFIG_HOME/omarchy"
+printf '{ "id": "Maximilian-Maag.runner" }\n' > "$OLD_DEST/manifest.json"
+cat > "$STATE" <<'JSON'
+{
+  "bar": { "layout": { "left": [
+    { "id": "omarchy.clock" },
+    { "id": "Maximilian-Maag.runner" }
+  ] } },
+  "plugins": [
+    { "id": "Maximilian-Maag.runner" },
+    { "id": "Somebody.else" }
+  ]
+}
+JSON
+chmod 600 "$STATE"
+run >/dev/null 2>&1
+check_gone 'the pre-rename tree is gone' "$OLD_DEST"
+check_alive 'the renamed tree is installed' "$DEST/manifest.json"
+check 'the bar entry and plugins[] name the new id' '2' \
+  "$(grep -c 'maximilian-maag.runner' "$STATE" | tr -d ' ')"
+check 'no old id is left in the shell state' '0' \
+  "$(grep -c 'Maximilian-Maag.runner' "$STATE" | tr -d ' ')"
+check 'another plugin in the same file is untouched' '1' \
+  "$(grep -c 'Somebody.else' "$STATE" | tr -d ' ')"
+check 'the rewritten shell.json keeps its mode' '600' "$(stat -c %a "$STATE")"
+
+# A directory that merely shares the old name is not ours to delete.
+mkdir -p "$OLD_DEST"
+printf '{ "id": "Somebody.else" }\n' > "$OLD_DEST/manifest.json"
+run >/dev/null 2>&1
+check_alive 'a tree at the old path that is not ours survives' "$OLD_DEST/manifest.json"
+rm -rf "$OLD_DEST"
 
 exit "$fail"

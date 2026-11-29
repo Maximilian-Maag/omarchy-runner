@@ -49,7 +49,7 @@ class Wiring(unittest.TestCase):
 
     def test_manifest_declares_a_menu_plugin(self):
         m = json.loads((ROOT / "manifest.json").read_text())
-        self.assertEqual(m["id"], "Maximilian-Maag.runner")
+        self.assertEqual(m["id"], "maximilian-maag.runner")
         self.assertEqual(m["kinds"], ["menu"])
         self.assertEqual(m["entryPoints"], {"menu": "Runner.qml"})
 

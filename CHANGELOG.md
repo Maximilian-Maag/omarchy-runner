@@ -3,6 +3,20 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.7.0]
+
+### Changed
+- **The plugin id is lowercase: `maximilian-maag.runner`.** The marketplace requires
+  lowercase community ids, and an id is permanent once listed, so it moves now rather
+  than after publication. `install.sh` upgrades in place: it removes the copy under
+  the old id and renames the id in `~/.config/omarchy/shell.json`, so the launcher
+  keeps its bar placement and `Alt+Space` keeps working. `--uninstall` removes a tree
+  under either id, and still refuses one whose manifest is not ours.
+
+### Added
+- `LICENSE` (MIT), a root licence file the marketplace requires, and a README that
+  documents the plugin id, kind, dependencies, install, upgrade and removal.
+
 ## [0.6.1]
 
 ### Fixed
