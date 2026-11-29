@@ -18,7 +18,7 @@ printf '=== e2e: install then run the installed engine ===\n'
 if ! bash "$ROOT/install.sh" >"$TMP/out.log" 2>&1; then
   echo "  FAIL install.sh"; cat "$TMP/out.log"; exit 1
 fi
-DEST="$XDG_CONFIG_HOME/omarchy/plugins/Maximilian-Maag.runner"
+DEST="$XDG_CONFIG_HOME/omarchy/plugins/maximilian-maag.runner"
 
 # 1. an app fixture the installed context CLI can see
 cat > "$TMP/apps/firefox.desktop" <<'DESKTOP'

@@ -9,6 +9,14 @@ Built as a QML `menu`-kind plugin inside `omarchy-shell`, so it reuses the
 shell's own components (`qs.Ui` / `qs.Commons`) and follows the applied theme
 instead of reimplementing it.
 
+| Field | Value |
+|-------|-------|
+| Plugin id | `maximilian-maag.runner` |
+| Kind | `menu` — entry point `Runner.qml` |
+| Licence | MIT |
+| Requires | Omarchy with `omarchy-shell`, Hyprland (for the `Alt+Space` binding) |
+| Optional | `libqalculate` (`qalc`) for units, currency and symbolic maths; a hunspell dictionary for `spell <word>` |
+
 ## Layout
 
 ```
@@ -42,16 +50,51 @@ make test       # every kind, including mutation
 ## Install
 
 ```bash
+git clone https://github.com/Maximilian-Maag/omarchy-runner ~/Work/omarchy-runner
+cd ~/Work/omarchy-runner
 bash install.sh
 ```
 
-Installs the plugin into `~/.config/omarchy/plugins/Maximilian-Maag.runner/`,
-enables it, and wires the `Alt+Space` keybinding.
+`omarchy plugin add` alone is not enough for this plugin: the launcher needs its
+`bin/` helpers on disk beside the QML and a keybinding in `hyprland.lua`, and the
+plugin manager never runs an install script. Run `install.sh` after `omarchy
+plugin add` (or after `git pull`) for the same reason.
 
-To remove it again, reversing exactly what the install added (the plugin copy, the
-`runner-bindings.lua` fragment, and the `require` block in `hyprland.lua`, leaving a file
-that is not ours alone):
+`install.sh` keeps everything user-level — no root:
+
+1. validates `manifest.json` with `omarchy plugin validate`;
+2. moves an install that still carries the pre-listing id (`Maximilian-Maag.runner`)
+   — the old copy leaves, and the id in `~/.config/omarchy/shell.json` is renamed,
+   so the launcher keeps its place;
+3. copies the runtime into `~/.config/omarchy/plugins/maximilian-maag.runner/`;
+4. writes `~/.config/hypr/runner-bindings.lua` and requires it from `hyprland.lua`
+   as a marked block, leaving the rest of the file byte-identical;
+5. enables the plugin in the running shell (skip with `OMARCHY_RUNNER_SKIP_IPC=1`).
+
+For units/currency maths and `spell <word>`, opt into the backend packages
+(`omarchy pkg add` is biometric-gated, so it is never done implicitly):
+
+```bash
+OMARCHY_RUNNER_INSTALL_DEPS=1 bash install.sh
+```
+
+### Upgrade from `Maximilian-Maag.runner`
+
+The marketplace requires lowercase community ids, so the id changed. Re-run
+`install.sh` from the updated checkout rather than deleting anything by hand: it
+removes the old plugin tree and renames the id in the shell state. The
+`Alt+Space` binding keeps working because the fragment is rewritten on install.
+
+## Remove
 
 ```bash
 bash install.sh --uninstall
 ```
+
+That reverses exactly what the install added — the plugin copy (under either id),
+the `runner-bindings.lua` fragment, and the `require` block in `hyprland.lua` —
+and leaves a file that is not ours alone.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
