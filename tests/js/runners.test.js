@@ -104,6 +104,20 @@ test('sessions list the Omarchy power commands and double as the default screen'
   assert.match(Sessions.defaults().find(s => s.id === 'session:suspend').matchText, /sleep/);
 });
 
+test('power rows run the one omarchy-system command with a verb', () => {
+  // `omarchy-system-logout`/`-reboot`/`-shutdown` never existed: bash -lc exited 127 and
+  // three of the six rows did nothing. Every verb-taking row must carry its verb.
+  const value = id => Sessions.defaults().find(s => s.id === id).actions[0].value;
+  assert.equal(value('session:logout'), 'omarchy-system logout');
+  assert.equal(value('session:reboot'), 'omarchy-system reboot');
+  assert.equal(value('session:shutdown'), 'omarchy-system shutdown');
+  for (const s of Sessions.defaults()) {
+    if (!s.actions[0].value.startsWith('omarchy-system')) continue;
+    // `omarchy-system-lock` is a real separate binary; the verb rows are not.
+    assert.match(s.actions[0].value, /^omarchy-system(-lock| (logout|reboot|shutdown|firmware))$/);
+  }
+});
+
 test('brightness parses a percentage and clamps it', () => {
   const r = Sessions.brightness('brightness 40')[0];
   assert.equal(r.id, 'brightness:set:40');
