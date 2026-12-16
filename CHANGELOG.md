@@ -3,6 +3,13 @@
 All notable changes to omarchy-runner are documented here.
 The format follows Keep a Changelog; versions are `MAJOR.MINOR.PATCH`.
 
+## [0.7.1]
+
+### Fixed
+- The view reads the menu palette through `Commons.Color.*`: Qt 6.12's own
+  `QtQuick.Color` type shadowed the bare `Color` name, so every theme token came out
+  wrong and the marketplace flagged the plugin as `qt612-unqualified-color` (#16).
+
 ## [0.7.0]
 
 ### Changed
