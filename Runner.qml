@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 // omarchy-runner — a KRunner-style launcher inside the Omarchy shell.
@@ -104,11 +105,11 @@ Item {
   }
 
   // ---- theme tokens (the menu's own) ----
-  property color background: Color.menu.background
-  property color foreground: Color.menu.text
-  property color accent: Color.menu.selectedText
-  property color scrim: Color.menu.scrim
-  property var borderSpec: Border.surfaceSpec("menu", "border", Color.menu.border, Math.max(1, Style.space(2)))
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color accent: Commons.Color.menu.selectedText
+  property color scrim: Commons.Color.menu.scrim
+  property var borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
   readonly property int cornerRadius: Style.cornerRadius
   property int cardWidth: Math.min(Style.space(560), panel.width - Style.gapsOut * 2)
   // The result list never grows past this, so the card cannot run off-screen.
@@ -512,7 +513,7 @@ Item {
             width: column.width
             height: root.rowHeight
             radius: Style.cornerRadius
-            color: index === root.selectedIndex ? Color.menu.selectedBackground : "transparent"
+            color: index === root.selectedIndex ? Commons.Color.menu.selectedBackground : "transparent"
 
             // KRunner activates on a left click and shows which row a click would
             // hit; without this the pointer could see the list but never use it.
@@ -521,7 +522,7 @@ Item {
               radius: parent.radius
               z: -1
               visible: rowMouse.containsMouse && index !== root.selectedIndex
-              color: Color.menu.selectedBackground
+              color: Commons.Color.menu.selectedBackground
               opacity: 0.5
             }
 
@@ -570,7 +571,7 @@ Item {
                 anchors.centerIn: parent
                 visible: rowIcon.source === ""
                 text: modelData.title.length > 0 ? modelData.title.charAt(0).toUpperCase() : "•"
-                color: index === root.selectedIndex ? root.accent : Color.muted
+                color: index === root.selectedIndex ? root.accent : Commons.Color.muted
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
               }
@@ -606,7 +607,7 @@ Item {
                   }
                   return base
                 }
-                color: Color.muted
+                color: Commons.Color.muted
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
               }
@@ -619,7 +620,7 @@ Item {
               textFormat: Text.PlainText
               visible: root.listShown
               text: View.statusText(root.rows.length, root.searching)
-              color: Color.muted
+              color: Commons.Color.muted
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
